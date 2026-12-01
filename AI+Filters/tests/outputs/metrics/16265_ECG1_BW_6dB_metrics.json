@@ -1,0 +1,32 @@
+{
+  "source_file": "16265_ECG1_BW_6dB.npz",
+  "true_noise_class": "BASELINE_WANDER",
+  "detected_classes": [
+    "BW"
+  ],
+  "probabilities": {
+    "BW": 0.9999082088470459,
+    "EMG": 0.26357781887054443,
+    "PLI": 1.272687033884723e-12,
+    "MA": 0.08765232563018799
+  },
+  "filter_chain": [
+    "HPF_BW"
+  ],
+  "filter_steps": [
+    {
+      "filter_name": "HPF_BW",
+      "input_len": 384,
+      "output_len": 384
+    }
+  ],
+  "metrics": {
+    "snr_in_db": 5.999999999999998,
+    "snr_out_db": 16.065450828139983,
+    "snr_improvement_db": 10.065450828139985,
+    "mse": 0.00832023078219069,
+    "correlation": 0.9901821892430162,
+    "prd": 15.729954217314994
+  },
+  "fs": 128.0
+}

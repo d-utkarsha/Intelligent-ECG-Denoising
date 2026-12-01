@@ -1,0 +1,36 @@
+{
+  "model_path": "/sessions/amazing-wonderful-tesla/mnt/Intelligent-ECG-Denoising/AI+Filters/models/ecg_noise_classifier_gpx10_v2.h5",
+  "input_shape": [
+    384,
+    1
+  ],
+  "output_classes": [
+    "BW",
+    "PLI",
+    "EMG",
+    "MA"
+  ],
+  "fs": 128.0,
+  "segment_duration": 3.0,
+  "snr_levels": [
+    6,
+    12,
+    18,
+    24,
+    30
+  ],
+  "segments_per_class_snr": 20,
+  "test_accuracy": 0.550000011920929,
+  "test_loss": 0.8965942859649658,
+  "ecg_records": [
+    "16265",
+    "16272",
+    "16273",
+    "16420"
+  ],
+  "noise_records": [
+    "bw",
+    "em",
+    "ma"
+  ]
+}

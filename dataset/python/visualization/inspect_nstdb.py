@@ -1,11 +1,16 @@
 import wfdb
+import matplotlib
+matplotlib.use('Agg')  # Non-interactive backend
 import matplotlib.pyplot as plt
 from pathlib import Path
 
 # --------------------------------------------------
 # Find the NSTDB folder relative to this script
 # --------------------------------------------------
-NSTDB_PATH = Path(r"C:\Users\dutka\OneDrive\Documents\DU\Intelligent-ECG-Denoising\dataset\NSTDB")
+NSTDB_PATH = Path(r"/sessions/sharp-amazing-lovelace/mnt/Intelligent-ECG-Denoising/dataset/NSTDB")
+
+OUTPUT_PATH = Path(r"/sessions/sharp-amazing-lovelace/mnt/Intelligent-ECG-Denoising/dataset/processed")
+OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
 # Noise records available in NSTDB
 noise_records = ["bw", "ma", "em"]
@@ -45,4 +50,5 @@ for record_name in noise_records:
     plt.grid(True)
 
     plt.tight_layout()
-    plt.show()
+    plt.savefig(OUTPUT_PATH / f"nstdb_{record_name}_first_10s.png", dpi=300, bbox_inches="tight")
+    plt.close()

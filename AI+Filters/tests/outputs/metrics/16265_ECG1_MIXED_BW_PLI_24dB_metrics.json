@@ -1,0 +1,41 @@
+{
+  "source_file": "16265_ECG1_MIXED_BW_PLI_24dB.npz",
+  "true_noise_class": "MIXED",
+  "detected_classes": [
+    "BW",
+    "EMG",
+    "PLI",
+    "MA"
+  ],
+  "probabilities": {
+    "BW": 0.940733790397644,
+    "EMG": 0.824682891368866,
+    "PLI": 0.999446451663971,
+    "MA": 0.5595423579216003
+  },
+  "filter_chain": [
+    "EMG_WAVELET",
+    "HPF_MA"
+  ],
+  "filter_steps": [
+    {
+      "filter_name": "EMG_WAVELET",
+      "input_len": 384,
+      "output_len": 384
+    },
+    {
+      "filter_name": "HPF_MA",
+      "input_len": 384,
+      "output_len": 384
+    }
+  ],
+  "metrics": {
+    "snr_in_db": 24.0,
+    "snr_out_db": 15.806004899862963,
+    "snr_improvement_db": -8.193995100137037,
+    "mse": 0.008832425146029653,
+    "correlation": 0.9895517151200305,
+    "prd": 16.206892632243825
+  },
+  "fs": 128.0
+}

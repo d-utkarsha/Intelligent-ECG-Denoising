@@ -7,11 +7,11 @@ from pathlib import Path
 # --------------------------------------------------
 
 NSRDB_PATH = Path(
-    r"C:\Users\dutka\OneDrive\Documents\DU\Intelligent-ECG-Denoising\dataset\NSRDB"
+    r"/sessions/sharp-amazing-lovelace/mnt/Intelligent-ECG-Denoising/dataset/NSRDB"
 )
 
 OUTPUT_PATH = Path(
-    r"C:\Users\dutka\OneDrive\Documents\DU\Intelligent-ECG-Denoising\dataset\processed"
+    r"/sessions/sharp-amazing-lovelace/mnt/Intelligent-ECG-Denoising/dataset/processed"
 )
 
 OUTPUT_PATH.mkdir(parents=True, exist_ok=True)

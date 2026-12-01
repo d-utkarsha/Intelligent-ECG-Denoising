@@ -1,0 +1,32 @@
+{
+  "source_file": "16265_ECG1_MIXED_BW_EMG_24dB.npz",
+  "true_noise_class": "MIXED",
+  "detected_classes": [
+    "BW"
+  ],
+  "probabilities": {
+    "BW": 0.8927308320999146,
+    "EMG": 0.42689016461372375,
+    "PLI": 2.1867508621653542e-05,
+    "MA": 0.34924060106277466
+  },
+  "filter_chain": [
+    "HPF_BW"
+  ],
+  "filter_steps": [
+    {
+      "filter_name": "HPF_BW",
+      "input_len": 384,
+      "output_len": 384
+    }
+  ],
+  "metrics": {
+    "snr_in_db": 24.0,
+    "snr_out_db": 16.190077045846646,
+    "snr_improvement_db": -7.809922954153354,
+    "mse": 0.008084864598038278,
+    "correlation": 0.9902888745605464,
+    "prd": 15.505870326682373
+  },
+  "fs": 128.0
+}

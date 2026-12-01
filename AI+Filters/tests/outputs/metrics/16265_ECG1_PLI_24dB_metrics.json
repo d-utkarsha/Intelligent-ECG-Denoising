@@ -1,0 +1,34 @@
+{
+  "source_file": "16265_ECG1_PLI_24dB.npz",
+  "true_noise_class": "PLI",
+  "detected_classes": [
+    "BW",
+    "EMG",
+    "PLI"
+  ],
+  "probabilities": {
+    "BW": 0.7689783573150635,
+    "EMG": 0.6060923337936401,
+    "PLI": 0.9999894499778748,
+    "MA": 0.4206133782863617
+  },
+  "filter_chain": [
+    "EMG_WAVELET"
+  ],
+  "filter_steps": [
+    {
+      "filter_name": "EMG_WAVELET",
+      "input_len": 384,
+      "output_len": 384
+    }
+  ],
+  "metrics": {
+    "snr_in_db": 24.0,
+    "snr_out_db": 9.139255799105587,
+    "snr_improvement_db": -14.860744200894413,
+    "mse": 0.04099726409940064,
+    "correlation": 0.9565340024860066,
+    "prd": 34.91702308559681
+  },
+  "fs": 128.0
+}

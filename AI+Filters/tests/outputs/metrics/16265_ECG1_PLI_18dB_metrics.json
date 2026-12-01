@@ -1,0 +1,39 @@
+{
+  "source_file": "16265_ECG1_PLI_18dB.npz",
+  "true_noise_class": "PLI",
+  "detected_classes": [
+    "BW",
+    "PLI"
+  ],
+  "probabilities": {
+    "BW": 0.5360972285270691,
+    "EMG": 0.47154855728149414,
+    "PLI": 0.9999998807907104,
+    "MA": 0.38250795006752014
+  },
+  "filter_chain": [
+    "HPF_BW",
+    "NOTCH_PLI"
+  ],
+  "filter_steps": [
+    {
+      "filter_name": "HPF_BW",
+      "input_len": 384,
+      "output_len": 384
+    },
+    {
+      "filter_name": "NOTCH_PLI",
+      "input_len": 384,
+      "output_len": 384
+    }
+  ],
+  "metrics": {
+    "snr_in_db": 18.0,
+    "snr_out_db": 16.68164052303956,
+    "snr_improvement_db": -1.3183594769604383,
+    "mse": 0.007219654308860531,
+    "correlation": 0.9918003149704145,
+    "prd": 14.652710658570175
+  },
+  "fs": 128.0
+}

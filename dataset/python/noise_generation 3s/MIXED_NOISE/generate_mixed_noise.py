@@ -129,8 +129,8 @@ em_signal, em_fields = wfdb.rdsamp(
 # ============================================================
 
 bw = bw_signal[:, 0]
-emg = ma_signal[:, 0]
-motion = em_signal[:, 0]
+emg = em_signal[:, 0]
+motion = ma_signal[:, 0]
 
 
 # ============================================================
@@ -142,8 +142,8 @@ print("-" * 70)
 
 print(f"ECG sampling rate       : {ecg_fs} Hz")
 print(f"BW sampling rate        : {bw_fields['fs']} Hz")
-print(f"EMG sampling rate       : {ma_fields['fs']} Hz")
-print(f"Motion sampling rate    : {em_fields['fs']} Hz")
+print(f"EMG sampling rate       : {em_fields['fs']} Hz")
+print(f"Motion sampling rate    : {ma_fields['fs']} Hz")
 print(f"PLI frequency           : {PLI_FREQUENCY} Hz")
 
 
@@ -155,13 +155,13 @@ bw = resample_noise(
 
 emg = resample_noise(
     emg,
-    ma_fields["fs"],
+    em_fields["fs"],
     ecg_fs
 )
 
 motion = resample_noise(
     motion,
-    em_fields["fs"],
+    ma_fields["fs"],
     ecg_fs
 )
 

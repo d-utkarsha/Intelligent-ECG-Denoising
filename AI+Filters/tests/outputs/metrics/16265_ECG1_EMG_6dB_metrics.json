@@ -1,0 +1,22 @@
+{
+  "source_file": "16265_ECG1_EMG_6dB.npz",
+  "true_noise_class": "EMG",
+  "detected_classes": [],
+  "probabilities": {
+    "BW": 3.528122414168998e-21,
+    "EMG": 0.17060355842113495,
+    "PLI": 1.0889749561523214e-20,
+    "MA": 0.3265236020088196
+  },
+  "filter_chain": [],
+  "filter_steps": [],
+  "metrics": {
+    "snr_in_db": 5.999999999999998,
+    "snr_out_db": 5.999999999999998,
+    "snr_improvement_db": 0.0,
+    "mse": 0.08446571359980398,
+    "correlation": 0.9025766168004452,
+    "prd": 50.118723362727245
+  },
+  "fs": 128.0
+}

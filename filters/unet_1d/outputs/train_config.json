@@ -1,0 +1,16 @@
+{
+  "clean_csv": "/sessions/sleepy-zealous-darwin/mnt/Intelligent-ECG-Denoising/filters/shared_data/16265_ECG1_clean.csv",
+  "batch_size": 16,
+  "num_train": 10000,
+  "num_val": 2000,
+  "epochs": 50,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "spectral_weight": 0.1,
+  "base_ch": 16,
+  "depth": 4,
+  "mixed_precision": true,
+  "gradient_clip": 1.0,
+  "save_dir": "/sessions/sleepy-zealous-darwin/mnt/Intelligent-ECG-Denoising/filters/unet_1d/outputs",
+  "log_dir": "/sessions/sleepy-zealous-darwin/mnt/Intelligent-ECG-Denoising/filters/unet_1d/logs"
+}

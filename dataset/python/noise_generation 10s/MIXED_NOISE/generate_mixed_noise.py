@@ -128,8 +128,8 @@ em_signal, em_fields = wfdb.rdsamp(
 # ============================================================
 
 bw = bw_signal[:, 0]
-emg = ma_signal[:, 0]
-motion = em_signal[:, 0]
+emg = em_signal[:, 0]
+motion = ma_signal[:, 0]
 
 
 # ============================================================
