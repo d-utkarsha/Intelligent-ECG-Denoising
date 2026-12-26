@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECG Filter Lab Live</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --red: #dc2626;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --amber: #d97706;
+      --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 14px 20px;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    /* Top Minimal Header */
+    header {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 16px; margin-bottom: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--muted);
+      transition: transform 0.1s, background 0.15s;
+    }
+    .pulse-dot.beat { transform: scale(1.5); background: var(--green); }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+    .brand span { font-size: 12px; color: var(--muted); }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, input[type="text"], button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 500;
+    }
+    button { cursor: pointer; transition: 0.12s; }
+    button:hover { background: var(--subtle); border-color: #cbd5e1; }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button.save { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    button.save:hover { background: #d1fae5; }
+    button.photo { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+    button.photo:hover { background: #dbeafe; }
+
+    /* Time-frame photo export bar */
+    .export-bar {
+      display: none; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--subtle); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; margin-bottom: 10px; font-size: 12px;
+    }
+    .export-bar.open { display: flex; }
+    .export-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    /* Status Alert Strip */
+    .status-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      border-radius: 10px; padding: 8px 14px; margin-bottom: 12px; font-size: 12.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card);
+    }
+    .status-bar.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .status-bar.sim { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .status-bar.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+    /* Main Minimal 2-Column Layout */
+    .layout {
+      display: grid; grid-template-columns: 1fr 310px; gap: 14px; align-items: start;
+    }
+    @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .card-hdr {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 13px; font-weight: 700; color: var(--text); }
+
+    /* Segmented Pills */
+    .seg { display: inline-flex; background: var(--subtle); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg button {
+      border: none; background: transparent; padding: 4px 10px; font-size: 12px;
+      color: var(--muted); border-radius: 6px; font-weight: 600;
+    }
+    .seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+    canvas {
+      width: 100%; display: block; background: #ffffff;
+      border: 1px solid var(--border); border-radius: 8px;
+    }
+    .trace-meta {
+      display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+      margin: 8px 0 4px; font-weight: 600;
+    }
+    .trace-meta:first-child { margin-top: 0; }
+
+    /* Right Vitals & AI Sidebar */
+    .vitals-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .vital {
+      background: var(--subtle); border-radius: 8px; padding: 8px 10px;
+    }
+    .vital .lbl { font-size: 10.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+    .vital .num { font-size: 18px; font-weight: 700; margin-top: 1px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .pill.ok { background: #dcfce7; color: #166534; }
+    .pill.bad { background: #fee2e2; color: #991b1b; }
+
+    .prob-item { margin-bottom: 8px; }
+    .prob-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .bar-track { height: 6px; background: var(--subtle); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #94a3b8; border-radius: 999px; transition: width 0.2s; }
+    .bar-fill.on { background: var(--blue); }
+
+    .cascade { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; }
+    .chip {
+      font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px;
+      background: var(--subtle); color: var(--muted); border: 1px solid transparent;
+    }
+    .chip.pl { background: #eff6ff; color: var(--blue); border-color: #bfdbfe; }
+    .chip.arm { background: #f5f3ff; color: var(--purple); border-color: #ddd6fe; }
+
+    /* Compact Metrics Strip */
+    .metrics-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px;
+      margin-top: 10px;
+    }
+    .m-pill {
+      background: var(--subtle); border-radius: 8px; padding: 7px 10px;
+    }
+    .m-pill .ml { font-size: 10.5px; color: var(--muted); }
+    .m-pill .mv { font-size: 14px; font-weight: 700; }
+
+    /* Collapsible Controls */
+    details {
+      border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+      padding: 8px 12px; font-size: 12.5px;
+    }
+    summary { cursor: pointer; font-weight: 700; color: var(--muted); list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .adv-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
+    .toast { font-size: 12px; font-weight: 600; min-height: 16px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div id="pulseDot" class="pulse-dot" title="Heartbeat / Stream"></div>
+    <div>
+      <h1>ECG Filter Lab Live</h1>
+      <span>AD8232 &rarr; XADC (128 Hz) &rarr; AI &rarr; FPGA Cascade</span>
+    </div>
+  </div>
+  <div class="toolbar">
+    <select id="srcMode">
+      <option value="remote" selected>PYNQ-Z2 Hardware</option>
+      <option value="sim">PC Simulator</option>
+    </select>
+    <input id="boardUrl" type="text" value="http://192.168.2.99:5050" style="width:175px;" />
+    <button class="primary" id="btnConnect">Connect</button>
+    <button id="btnCalibrate" title="Zero AD8232 DC offset">Zero DC</button>
+    <button id="btnPause">Pause</button>
+    <button class="photo" id="btnPhotoMode">Export Photo</button>
+    <button class="save" id="btnSave">Save .npz/.csv</button>
+  </div>
+</header>
+
+<div id="statusBar" class="status-bar err">
+  <span id="statusText">Connecting to PYNQ-Z2 (http://192.168.2.99:5050)...</span>
+  <span id="statusSub" style="font-weight:500;">Waiting for hardware stream</span>
+</div>
+
+<div class="layout">
+  <!-- LEFT: Focused Waveforms & Spectrum -->
+  <div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="seg" id="tabGroup">
+          <button class="active" data-tab="tb">Top / Bottom</button>
+          <button data-tab="ov">Overlay</button>
+          <button data-tab="fft">FFT Spectrum</button>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <div class="seg" id="winGroup" title="Display window">
+            <button data-win="256">2s</button>
+            <button class="active" data-win="384">3s</button>
+            <button data-win="640">5s</button>
+          </div>
+          <button id="btnScale" style="padding:4px 8px; font-size:11.5px;">Scale: Auto</button>
+        </div>
+      </div>
+
+      <div id="exportBar" class="export-bar">
+        <div class="export-controls">
+          <strong>Timeframe Photo Export:</strong>
+          <label>Start: <input id="expStart" type="range" min="0" max="7" step="0.1" value="0" style="width:140px; vertical-align:middle;" /> <span id="expRangeLbl">0.0s &ndash; 3.0s</span></label>
+          <label>Length:
+            <select id="expLen" style="padding:3px 6px; font-size:12px;">
+              <option value="256">2.0 s</option>
+              <option value="384" selected>3.0 s</option>
+              <option value="640">5.0 s</option>
+              <option value="1280">Full Buffer (up to 10 s)</option>
+            </select>
+          </label>
+          <label>Layout:
+            <select id="expLayout" style="padding:3px 6px; font-size:12px;">
+              <option value="tb" selected>Top / Bottom</option>
+              <option value="ov">Overlay</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="primary" id="btnDownloadPng" style="padding:4px 10px; font-size:12px;">Download PNG</button>
+          <button id="btnCloseExport" style="padding:4px 8px; font-size:12px;">Close</button>
+        </div>
+      </div>
+
+      <div id="viewTb">
+        <div class="trace-meta">
+          <span style="color:var(--red);">RAW INPUT (Electrode / XADC)</span>
+          <span id="lblRawRange">-- mV</span>
+        </div>
+        <canvas id="cvTop" height="190"></canvas>
+
+        <div class="trace-meta">
+          <span style="color:var(--blue);">FILTERED OUTPUT (FPGA Cascade + AI)</span>
+          <span id="lblFiltRange">-- mV</span>
+        </div>
+        <canvas id="cvBottom" height="190"></canvas>
+      </div>
+
+      <div id="viewOv" style="display:none;">
+        <div class="trace-meta">
+          <span>OVERLAY — <span style="color:var(--red);">Raw</span> vs <span style="color:var(--blue);">Filtered</span></span>
+          <span id="lblOvRange">--</span>
+        </div>
+        <canvas id="cvOverlay" height="405"></canvas>
+      </div>
+
+      <div id="viewFft" style="display:none;">
+        <div class="trace-meta">
+          <span>LIVE FFT POWER (0 &ndash; 64 Hz) — <span style="color:var(--red);">Input</span> vs <span style="color:var(--blue);">Filtered</span></span>
+          <span>50 Hz Notch Marker</span>
+        </div>
+        <canvas id="cvFft" height="405"></canvas>
+      </div>
+
+      <div class="metrics-strip">
+        <div class="m-pill"><div class="ml">50 Hz PLI Drop</div><div class="mv" id="mPli">-- dB</div></div>
+        <div class="m-pill"><div class="ml">Baseline Drift Drop</div><div class="mv" id="mBw">-- dB</div></div>
+        <div class="m-pill"><div class="ml">Est. SNR Gain</div><div class="mv" id="mSnr">-- dB</div></div>
+        <div class="m-pill"><div class="ml">Sample Rate</div><div class="mv" id="mRate">-- Hz</div></div>
+        <div class="m-pill"><div class="ml">AI / Total Timing</div><div class="mv" id="mTime">-- ms</div></div>
+        <div class="m-pill"><div class="ml">FPGA HDL Latency</div><div class="mv" id="mLat">-- us</div></div>
+        <div class="m-pill"><div class="ml">PL / Total Power</div><div class="mv" id="mPwr">-- W</div></div>
+        <div class="m-pill"><div class="ml">Energy / 3s Win</div><div class="mv" id="mEng">-- mJ</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Minimal Vitals, AI & Collapsible Controls -->
+  <div>
+    <div class="card">
+      <div class="card-hdr" style="margin-bottom:8px;">
+        <span class="card-title">Live Vitals &amp; Hardware</span>
+        <span id="kpiLead"><span class="pill bad">NO DATA</span></span>
+      </div>
+      <div class="vitals-grid">
+        <div class="vital">
+          <div class="lbl">Heart Rate</div>
+          <div class="num" id="kpiBpm">-- <span style="font-size:12px; font-weight:500;">BPM</span></div>
+        </div>
+        <div class="vital">
+          <div class="lbl">RR Interval</div>
+          <div class="num" id="kpiRr">-- <span style="font-size:12px; font-weight:500;">ms</span></div>
+        </div>
+        <div class="vital">
+          <div class="lbl">Pin A0 Voltage</div>
+          <div class="num" id="kpiVolts">-- <span style="font-size:12px; font-weight:500;">V</span></div>
+        </div>
+        <div class="vital">
+          <div class="lbl">PL FIFO / AI</div>
+          <div class="num" id="kpiFifo" style="font-size:14px; padding-top:4px;">0/256 &bull; --ms</div>
+        </div>
+      </div>
+
+      <div class="card-hdr" style="margin-bottom:6px; margin-top:4px;">
+        <span class="card-title">AI Noise Detection (3s)</span>
+      </div>
+      <div id="probBars"></div>
+      <div class="cascade" id="cascadeFlow"></div>
+      <div class="toast" id="toastMsg"></div>
+    </div>
+
+    <details>
+      <summary>Controls, Thresholds &amp; Hardware Test &#9662;</summary>
+      <div class="adv-body">
+        <div class="row">
+          <label><input type="checkbox" id="chkAutoAi" checked /> AI Auto-Routing</label>
+          <button id="btnResetFilters" style="padding:3px 8px; font-size:11px;">Reset Filter</button>
+        </div>
+        <div id="manualBox" style="display:none; padding:6px 0; border-top:1px solid var(--border); margin-top:4px;">
+          <div class="row"><label><input type="checkbox" class="man-chk" data-k="BW" /> HPF_BW (0.5 Hz PL)</label></div>
+          <div class="row"><label><input type="checkbox" class="man-chk" data-k="PLI" /> NOTCH_PLI (50 Hz PL)</label></div>
+          <div class="row"><label><input type="checkbox" class="man-chk" data-k="EMG" /> EMG_WAVELET (db6 ARM)</label></div>
+          <div class="row"><label><input type="checkbox" class="man-chk" data-k="MA" /> HPF_MA (1.0 Hz PL)</label></div>
+        </div>
+
+        <div id="thrBox" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);"></div>
+
+        <div id="simCard" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <div style="font-weight:700; margin-bottom:4px; color:var(--muted);">Simulator Noise</div>
+          <div class="row"><label><input type="checkbox" class="sim-chk" data-k="BW" checked /> Baseline Wander</label></div>
+          <div class="row"><label><input type="checkbox" class="sim-chk" data-k="PLI" checked /> 50 Hz Powerline</label></div>
+          <div class="row"><label><input type="checkbox" class="sim-chk" data-k="EMG" /> EMG Muscle</label></div>
+          <div class="row"><label><input type="checkbox" class="sim-chk" data-k="MA" /> Motion Artifact</label></div>
+          <div class="row"><label><input type="checkbox" id="chkSimLeadOff" /> Lead-Off Fault</label></div>
+        </div>
+
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); display:flex; gap:6px;">
+          <button id="btnVerifyHw" style="flex:1;">Verify FPGA Flow</button>
+        </div>
+        <div id="hwInfo" style="margin-top:6px; font-size:11px; color:var(--muted);"></div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+(() => {
+  const FS = 128.0;
+  const MAX_BUF = 1280;
+  let winSamples = 384; // Default 3.0s window (matches ecg_filter_lab_ai & 1D-CNN)
+  let fixedScale = false;
+  let noisyBuf = [];
+  let filtBuf = [];
+  let paused = false;
+  let exportMode = false;
+  let snapRaw = [];
+  let snapFilt = [];
+  let activeTab = "tb";
+  let sourceMode = "remote";
+  let remoteConnected = false;
+  let sensorOk = false;
+  let faultReason = "Waiting for PYNQ-Z2";
+  let lastAi = { probabilities: { BW: 0, EMG: 0, PLI: 0, MA: 0 }, detected: [], filter_chain: [], classify_ms: 0 };
+  let lastMetrics = {};
+  let lastPerf = {};
+  let activeEnables = { BW: false, PLI: false, MA: false, EMG: false };
+  const thresholds = { BW: 0.45, EMG: 0.40, PLI: 0.45, MA: 0.40 };
+
+  const el = (id) => document.getElementById(id);
+  const CLASSES = ["BW", "PLI", "EMG", "MA"];
+  const NAMES = { BW: "Baseline Wander", PLI: "Powerline 50 Hz", EMG: "EMG Muscle", MA: "Motion Artifact" };
+
+  function initPanels() {
+    el("probBars").innerHTML = CLASSES.map(c => `
+      <div class="prob-item">
+        <div class="prob-top"><span>${NAMES[c]}</span><span id="pv_${c}">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="pb_${c}" style="width:0%"></div></div>
+      </div>
+    `).join("");
+
+    el("thrBox").innerHTML = CLASSES.map(c => `
+      <div class="row">
+        <span>${c} Thr (<span id="tv_${c}">${thresholds[c].toFixed(2)}</span>)</span>
+        <input type="range" min="0.1" max="0.9" step="0.05" value="${thresholds[c]}" data-thr="${c}" style="width:105px;" />
+      </div>
+    `).join("");
+
+    document.querySelectorAll("[data-thr]").forEach(inp => {
+      inp.addEventListener("input", (e) => {
+        const k = e.target.dataset.thr;
+        thresholds[k] = parseFloat(e.target.value);
+        el("tv_" + k).textContent = thresholds[k].toFixed(2);
+        postJson("/api/control", { thresholds }).catch(() => {});
+      });
+    });
+  }
+  initPanels();
+
+  async function postJson(url, body) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    return r.json();
+  }
+
+  function showToast(msg, isErr = false) {
+    const t = el("toastMsg");
+    t.style.color = isErr ? "var(--red)" : "var(--green)";
+    t.textContent = msg;
+    setTimeout(() => { if (t.textContent === msg) t.textContent = ""; }, 5000);
+  }
+
+  function setStatus(kind, text, sub = "") {
+    el("statusBar").className = "status-bar " + kind;
+    el("statusText").textContent = text;
+    el("statusSub").textContent = sub;
+  }
+
+  function clearWaveforms() {
+    noisyBuf = []; filtBuf = [];
+    lastAi = { probabilities: { BW: 0, EMG: 0, PLI: 0, MA: 0 }, detected: [], filter_chain: [], classify_ms: 0 };
+    lastMetrics = {};
+    el("kpiBpm").innerHTML = `-- <span style="font-size:12px;font-weight:500;">BPM</span>`;
+    el("kpiRr").innerHTML = `-- <span style="font-size:12px;font-weight:500;">ms</span>`;
+    el("kpiVolts").innerHTML = `-- <span style="font-size:12px;font-weight:500;">V</span>`;
+    el("kpiFifo").textContent = "0/256 • --ms";
+    el("kpiLead").innerHTML = `<span class="pill bad">NO DATA</span>`;
+    updateUiPanels();
+    renderAll();
+  }
+
+  async function switchAndConnect() {
+    clearWaveforms();
+    sourceMode = el("srcMode").value;
+    remoteConnected = false;
+    const board_url = el("boardUrl").value;
+    if (sourceMode === "remote") {
+      setStatus("err", `Connecting to PYNQ-Z2 (${board_url})...`, "Waiting for hardware stream");
+    } else {
+      sensorOk = true;
+      setStatus("sim", "PC Simulator Active (Synthetic ECG — Not Physical Board)", "Switch to PYNQ-Z2 Hardware for real electrodes");
+    }
+    await postJson("/api/connect", { mode: sourceMode, board_url });
+    refreshHealth();
+  }
+
+  el("srcMode").addEventListener("change", () => {
+    const isRemote = el("srcMode").value === "remote";
+    el("boardUrl").style.display = isRemote ? "inline-block" : "none";
+    el("simCard").style.display = isRemote ? "none" : "block";
+    switchAndConnect();
+  });
+
+  el("btnConnect").addEventListener("click", () => {
+    switchAndConnect();
+    showToast(el("srcMode").value === "remote" ? `Connecting to ${el("boardUrl").value}...` : "Simulator active");
+  });
+
+  el("btnCalibrate").addEventListener("click", async () => {
+    const res = await postJson("/api/calibrate", {});
+    if (res.ok) showToast(`DC Zeroed: ${res.calibration.dc_volts} V`);
+    else showToast(res.error || "Calibration failed", true);
+  });
+
+  el("btnPause").addEventListener("click", () => {
+    paused = !paused;
+    el("btnPause").textContent = paused ? "Resume" : "Pause";
+  });
+
+  function updateExportSliderBounds() {
+    const lenSamples = parseInt(el("expLen").value, 10);
+    const totalDur = snapRaw.length / FS;
+    const winDur = Math.min(lenSamples / FS, totalDur);
+    const maxStart = Math.max(0, +(totalDur - winDur).toFixed(1));
+    const sl = el("expStart");
+    sl.max = maxStart;
+    if (parseFloat(sl.value) > maxStart) sl.value = maxStart;
+    const s = parseFloat(sl.value);
+    el("expRangeLbl").textContent = `${s.toFixed(1)}s – ${(s + winDur).toFixed(1)}s (of ${totalDur.toFixed(1)}s)`;
+  }
+
+  function getExportSlice() {
+    const lenSamples = parseInt(el("expLen").value, 10);
+    const sSec = parseFloat(el("expStart").value) || 0;
+    const sIdx = Math.max(0, Math.min(snapRaw.length, Math.round(sSec * FS)));
+    const eIdx = Math.min(snapRaw.length, sIdx + lenSamples);
+    return {
+      raw: snapRaw.slice(sIdx, eIdx),
+      filt: snapFilt.slice(sIdx, eIdx),
+      startSec: sIdx / FS,
+      endSec: eIdx / FS,
+    };
+  }
+
+  el("btnPhotoMode").addEventListener("click", () => {
+    if (noisyBuf.length < 16) {
+      showToast("No waveform captured yet to export.", true);
+      return;
+    }
+    exportMode = !exportMode;
+    el("exportBar").classList.toggle("open", exportMode);
+    if (exportMode) {
+      snapRaw = noisyBuf.slice();
+      snapFilt = filtBuf.slice();
+      paused = true;
+      el("btnPause").textContent = "Resume";
+      // Default start to the most recent 3s window
+      const lenSamples = parseInt(el("expLen").value, 10);
+      const totalDur = snapRaw.length / FS;
+      const defStart = Math.max(0, +(totalDur - lenSamples / FS).toFixed(1));
+      el("expStart").value = defStart;
+      updateExportSliderBounds();
+      renderAll();
+    } else {
+      paused = false;
+      el("btnPause").textContent = "Pause";
+      renderAll();
+    }
+  });
+
+  el("btnCloseExport").addEventListener("click", () => {
+    exportMode = false;
+    paused = false;
+    el("btnPause").textContent = "Pause";
+    el("exportBar").classList.remove("open");
+    renderAll();
+  });
+
+  el("expStart").addEventListener("input", () => {
+    updateExportSliderBounds();
+    renderAll();
+  });
+  el("expLen").addEventListener("change", () => {
+    updateExportSliderBounds();
+    renderAll();
+  });
+
+  el("btnDownloadPng").addEventListener("click", async () => {
+    const { raw, filt, startSec, endSec } = getExportSlice();
+    if (raw.length < 4) { showToast("Empty slice selected.", true); return; }
+
+    const layout = el("expLayout").value;
+    const W = 1600, H = 920;
+    const off = document.createElement("canvas");
+    off.width = W; off.height = H;
+    const ctx = off.getContext("2d");
+
+    // Clean white report background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header bar
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("ECG Filter Lab Live — Timeframe Capture", 48, 46);
+
+    const chain = Object.entries(activeEnables).filter(([,v]) => v).map(([k]) => k).join(" + ") || "PASSTHROUGH";
+    const bpmTxt = lastMetrics.bpm ? `${lastMetrics.bpm} BPM (${lastMetrics.rr_ms || "--"} ms)` : "-- BPM";
+    ctx.fillStyle = "#475569";
+    ctx.font = "16px sans-serif";
+    ctx.fillText(
+      `Timeframe: ${startSec.toFixed(1)}s – ${endSec.toFixed(1)}s (${raw.length} samples @ 128 Hz)   |   Heart Rate: ${bpmTxt}   |   Cascade: ${chain}`,
+      48, 76
+    );
+
+    const drawOffGrid = (x0, y0, pw, ph, dur) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x0, y0, pw, ph);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0, y0, pw, ph);
+
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 1;
+      const nCols = Math.max(4, Math.round(dur * 5));
+      ctx.beginPath();
+      for (let i = 1; i < nCols; i++) {
+        const gx = x0 + (i / nCols) * pw;
+        ctx.moveTo(gx, y0); ctx.lineTo(gx, y0 + ph);
+      }
+      for (let j = 1; j < 4; j++) {
+        const gy = y0 + (j / 4) * ph;
+        ctx.moveTo(x0, gy); ctx.lineTo(x0 + pw, gy);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.beginPath(); ctx.moveTo(x0, y0 + ph / 2); ctx.lineTo(x0 + pw, y0 + ph / 2); ctx.stroke();
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "13px sans-serif";
+      ctx.textAlign = "center";
+      const step = dur <= 3 ? 0.5 : 1.0;
+      for (let t = 0; t <= dur + 1e-6; t += step) {
+        const tx = x0 + (t / dur) * pw;
+        ctx.fillText(`${(startSec + t).toFixed(1)}s`, tx, y0 + ph + 20);
+      }
+      ctx.textAlign = "left";
+    };
+
+    const plotOff = (arr, x0, y0, pw, ph, yMin, yMax, color, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const px = x0 + (i / Math.max(1, arr.length - 1)) * pw;
+        const py = y0 + ph - ((arr[i] - yMin) / (yMax - yMin)) * ph;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    };
+
+    const dur = raw.length / FS;
+    const x0 = 90, pw = W - 135;
+
+    if (layout === "tb") {
+      const y1 = 128, ph = 290;
+      const [rMin, rMax] = getRange(raw);
+      ctx.fillStyle = "#dc2626"; ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`TOP — Raw Noisy Input (range ${rMin.toFixed(2)} .. ${rMax.toFixed(2)} mV)`, x0, y1 - 10);
+      drawOffGrid(x0, y1, pw, ph, dur);
+      plotOff(raw, x0, y1, pw, ph, rMin, rMax, "#dc2626", 2.2);
+      ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif";
+      ctx.fillText(`${rMax.toFixed(2)} mV`, 16, y1 + 14);
+      ctx.fillText(`${rMin.toFixed(2)} mV`, 16, y1 + ph);
+
+      const y2 = 492;
+      const [fMin, fMax] = getRange(filt);
+      ctx.fillStyle = "#2563eb"; ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`BOTTOM — Filtered Output (range ${fMin.toFixed(2)} .. ${fMax.toFixed(2)} mV)`, x0, y2 - 10);
+      drawOffGrid(x0, y2, pw, ph, dur);
+      plotOff(filt, x0, y2, pw, ph, fMin, fMax, "#2563eb", 2.4);
+      ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif";
+      ctx.fillText(`${fMax.toFixed(2)} mV`, 16, y2 + 14);
+      ctx.fillText(`${fMin.toFixed(2)} mV`, 16, y2 + ph);
+    } else {
+      const y1 = 135, ph = 640;
+      const [oMin, oMax] = getRange(raw.concat(filt));
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`OVERLAY — Raw Input (Red) vs Filtered Output (Blue) | ${oMin.toFixed(2)} .. ${oMax.toFixed(2)} mV`, x0, y1 - 12);
+      drawOffGrid(x0, y1, pw, ph, dur);
+      plotOff(raw, x0, y1, pw, ph, oMin, oMax, "rgba(220,38,38,0.48)", 1.9);
+      plotOff(filt, x0, y1, pw, ph, oMin, oMax, "#2563eb", 2.6);
+      ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif";
+      ctx.fillText(`${oMax.toFixed(2)} mV`, 16, y1 + 14);
+      ctx.fillText(`${oMin.toFixed(2)} mV`, 16, y1 + ph);
+    }
+
+    // Footer metrics strip
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(48, H - 78, W - 96, 52);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.strokeRect(48, H - 78, W - 96, 52);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 15px sans-serif";
+    const probs = lastAi.probabilities || {};
+    ctx.fillText(
+      `AI Probs: BW ${((probs.BW||0)*100).toFixed(0)}% | PLI ${((probs.PLI||0)*100).toFixed(0)}% | EMG ${((probs.EMG||0)*100).toFixed(0)}% | MA ${((probs.MA||0)*100).toFixed(0)}%     •     ` +
+      `50Hz Drop: ${lastMetrics.pli_reduction_db ?? "--"} dB | BW Drop: ${lastMetrics.bw_reduction_db ?? "--"} dB | SNR Gain: ${lastMetrics.est_snr_gain_db ?? "--"} dB`,
+      68, H - 47
+    );
+
+    const dataUrl = off.toDataURL("image/png");
+    const fname = `ecg_capture_${startSec.toFixed(1)}s-${endSec.toFixed(1)}s.png`;
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = fname;
+    link.click();
+
+    const sv = await postJson("/api/save_photo", {
+      image_data_url: dataUrl,
+      tag: `${startSec.toFixed(1)}s-${endSec.toFixed(1)}s`,
+    });
+    if (sv.ok) showToast(`Photo downloaded (${fname}) & saved to recordings/`);
+    else showToast(`Photo downloaded (${fname})`);
+  });
+
+  el("btnSave").addEventListener("click", async () => {
+    const res = await postJson("/api/save", {});
+    if (res.ok) showToast(`Saved ${res.duration_s}s (${res.samples} samples)`);
+    else showToast(res.error || "Save failed", true);
+  });
+
+  el("btnVerifyHw").addEventListener("click", async () => {
+    const res = await postJson("/api/verify_hw", {});
+    if (res.ok) showToast(`${res.verdict} (${res.samples_tested} samples, 0 mismatches)`);
+    else showToast(res.error || res.verdict || "Verify failed", true);
+  });
+
+  el("btnScale").addEventListener("click", () => {
+    fixedScale = !fixedScale;
+    el("btnScale").textContent = fixedScale ? "Scale: ±1.5mV" : "Scale: Auto";
+    renderAll();
+  });
+
+  document.querySelectorAll("[data-win]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-win]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      winSamples = parseInt(btn.dataset.win, 10);
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll("[data-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeTab = btn.dataset.tab;
+      el("viewTb").style.display = activeTab === "tb" ? "block" : "none";
+      el("viewOv").style.display = activeTab === "ov" ? "block" : "none";
+      el("viewFft").style.display = activeTab === "fft" ? "block" : "none";
+      renderAll();
+    });
+  });
+
+  el("chkAutoAi").addEventListener("change", (e) => {
+    const auto_ai = e.target.checked;
+    el("manualBox").style.display = auto_ai ? "none" : "block";
+    postJson("/api/control", { auto_ai }).catch(() => {});
+  });
+
+  el("btnResetFilters").addEventListener("click", () => {
+    postJson("/api/control", { reset_filters: true }).then(() => showToast("Filters reset")).catch(() => {});
+  });
+
+  document.querySelectorAll(".man-chk").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const manual_enables = {};
+      document.querySelectorAll(".man-chk").forEach(c => { manual_enables[c.dataset.k] = c.checked; });
+      postJson("/api/control", { manual_enables }).catch(() => {});
+    });
+  });
+
+  document.querySelectorAll(".sim-chk").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const sim_noise = {};
+      document.querySelectorAll(".sim-chk").forEach(c => { sim_noise[c.dataset.k] = c.checked; });
+      postJson("/api/control", { sim_noise }).catch(() => {});
+    });
+  });
+
+  el("chkSimLeadOff").addEventListener("change", (e) => {
+    postJson("/api/control", { sim_lead_off: e.target.checked }).catch(() => {});
+  });
+
+  async function refreshHealth() {
+    try {
+      const d = await (await fetch("/api/health")).json();
+      const p = d.power || {};
+      if (p.total_on_chip_power_w != null) {
+        const plMw = p.pl_power_w != null ? Math.round(p.pl_power_w * 1000) : "--";
+        el("mPwr").textContent = `${plMw}mW / ${p.total_on_chip_power_w}W`;
+        el("hwInfo").textContent = `FCLK: ${p.fclk_mhz || 20}MHz | PL: ${plMw}mW | LUT: ${p.lut_used} | FF: ${p.ff_used} | DSP: ${p.dsp_used}`;
+      }
+    } catch {}
+  }
+  refreshHealth();
+  setInterval(refreshHealth, 6000);
+
+  function updateUiPanels() {
+    const probs = lastAi.probabilities || {};
+    const det = new Set(lastAi.detected || []);
+    CLASSES.forEach(c => {
+      const p = probs[c] || 0;
+      el("pv_" + c).textContent = (p * 100).toFixed(0) + "%";
+      const bar = el("pb_" + c);
+      bar.style.width = Math.min(100, p * 100).toFixed(1) + "%";
+      bar.className = "bar-fill" + (det.has(c) ? " on" : "");
+    });
+
+    const stages = [
+      { key: "BW", label: "HPF_BW", cls: "pl" },
+      { key: "PLI", label: "NOTCH_50", cls: "pl" },
+      { key: "EMG", label: "WAVELET", cls: "arm" },
+      { key: "MA", label: "HPF_MA", cls: "pl" },
+    ];
+    el("cascadeFlow").innerHTML = stages.map(s =>
+      `<span class="chip ${activeEnables[s.key] ? s.cls : ""}">${s.label}</span>`
+    ).join("<span style='color:var(--muted);font-size:11px'>&rarr;</span>");
+
+    if (lastMetrics && Object.keys(lastMetrics).length) {
+      el("kpiBpm").innerHTML = `${lastMetrics.bpm ?? "--"} <span style="font-size:12px;font-weight:500;">BPM</span>`;
+      el("kpiRr").innerHTML = `${lastMetrics.rr_ms ?? "--"} <span style="font-size:12px;font-weight:500;">ms</span>`;
+      el("mPli").textContent = `${lastMetrics.pli_reduction_db ?? "--"} dB`;
+      el("mBw").textContent = `${lastMetrics.bw_reduction_db ?? "--"} dB`;
+      el("mSnr").textContent = lastMetrics.est_snr_gain_db != null ? `${lastMetrics.est_snr_gain_db >= 0 ? "+" : ""}${lastMetrics.est_snr_gain_db} dB` : "-- dB";
+    }
+    if (lastPerf && Object.keys(lastPerf).length) {
+      el("mRate").textContent = `${lastPerf.measured_fs_hz ?? 128} Hz`;
+      el("mTime").textContent = `${lastPerf.classify_ms ?? "--"} / ${lastPerf.total_proc_ms ?? "--"} ms`;
+      el("mLat").textContent = `${lastPerf.hdl_latency_us ?? 0} us (${lastPerf.hdl_stages ?? 0}st)`;
+      if (lastPerf.energy_mj != null) el("mEng").textContent = `${lastPerf.energy_mj} mJ`;
+      const p = lastPerf.power || {};
+      if (p.total_on_chip_power_w != null) {
+        const plMw = p.pl_power_w != null ? Math.round(p.pl_power_w * 1000) : "--";
+        el("mPwr").textContent = `${plMw}mW / ${p.total_on_chip_power_w}W`;
+      }
+    }
+  }
+
+  function drawMedicalGrid(ctx, w, h, durSec) {
+    const padL = 36, padB = 20, padT = 8, padR = 10;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    ctx.strokeStyle = "#f1f5f9";
+    ctx.lineWidth = 1;
+    const nCols = Math.round(durSec * 5); // 0.2s gridlines
+    ctx.beginPath();
+    for (let i = 0; i <= nCols; i++) {
+      const x = padL + (i / nCols) * pw;
+      ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph);
+    }
+    for (let j = 0; j <= 4; j++) {
+      const y = padT + (j / 4) * ph;
+      ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y);
+    }
+    ctx.stroke();
+
+    // 0 mV baseline
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.beginPath(); ctx.moveTo(padL, padT + ph / 2); ctx.lineTo(padL + pw, padT + ph / 2); ctx.stroke();
+
+    // Time ticks along bottom
+    ctx.fillStyle = "#64748b";
+    ctx.font = "10.5px sans-serif";
+    ctx.textAlign = "center";
+    const step = durSec <= 3 ? 0.5 : 1.0;
+    for (let t = 0; t <= durSec + 1e-6; t += step) {
+      const x = padL + (t / durSec) * pw;
+      ctx.fillText(`${t.toFixed(1)}s`, x, h - 5);
+    }
+    ctx.textAlign = "left";
+    return { padL, padT, pw, ph };
+  }
+
+  function getRange(arr) {
+    if (fixedScale) return [-1.5, 1.5];
+    let minV = Infinity, maxV = -Infinity;
+    for (const v of arr) { if (v < minV) minV = v; if (v > maxV) maxV = v; }
+    if (!isFinite(minV)) return [-1.0, 1.0];
+    const span = Math.max(0.4, (maxV - minV) * 1.18);
+    const mid = (maxV + minV) / 2;
+    return [mid - span / 2, mid + span / 2];
+  }
+
+  function drawTrace(canvas, data, color, labelEl, peaks = [], totalPts = winSamples) {
+    const w = canvas.clientWidth || 640;
+    const h = canvas.height;
+    if (canvas.width !== w) canvas.width = w;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const durSec = totalPts / FS;
+    const { padL, padT, pw, ph } = drawMedicalGrid(ctx, w, h, durSec);
+    if (data.length < 2) return;
+
+    const [yMin, yMax] = getRange(data);
+    if (labelEl) labelEl.textContent = `${(data[data.length - 1]).toFixed(2)} mV (range ${yMin.toFixed(2)}..${yMax.toFixed(2)})`;
+
+    ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif";
+    ctx.fillText(yMax.toFixed(1), 4, padT + 9);
+    ctx.fillText("0.0", 4, padT + ph / 2 + 3);
+    ctx.fillText(yMin.toFixed(1), 4, padT + ph);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = padL + (i / Math.max(1, totalPts - 1)) * pw;
+      const y = padT + ph - ((data[i] - yMin) / (yMax - yMin)) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    if (peaks && peaks.length && data.length >= 384) {
+      const offset = data.length - 384;
+      ctx.fillStyle = "#16a34a";
+      for (const pk of peaks) {
+        const idx = offset + pk;
+        if (idx >= 0 && idx < data.length) {
+          const x = padL + (idx / Math.max(1, totalPts - 1)) * pw;
+          const y = padT + ph - ((data[idx] - yMin) / (yMax - yMin)) * ph;
+          ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawOverlay(canvas, raw, filt, totalPts = winSamples) {
+    const w = canvas.clientWidth || 640;
+    const h = canvas.height;
+    if (canvas.width !== w) canvas.width = w;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const durSec = totalPts / FS;
+    const { padL, padT, pw, ph } = drawMedicalGrid(ctx, w, h, durSec);
+    if (raw.length < 2) return;
+
+    const [yMin, yMax] = getRange(raw.concat(filt));
+    const plot = (arr, color, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const x = padL + (i / Math.max(1, totalPts - 1)) * pw;
+        const y = padT + ph - ((arr[i] - yMin) / (yMax - yMin)) * ph;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    plot(raw, "rgba(220, 38, 38, 0.45)", 1.3);
+    plot(filt, "#2563eb", 1.9);
+  }
+
+  function drawFft(canvas, metrics) {
+    const w = canvas.clientWidth || 640;
+    const h = canvas.height;
+    if (canvas.width !== w) canvas.width = w;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 36, padB = 22, padT = 12, padR = 12;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    ctx.strokeStyle = "#f1f5f9"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let f = 0; f <= 64; f += 10) {
+      const x = padL + (f / 64) * pw;
+      ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph);
+      ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif";
+      ctx.fillText(`${f}Hz`, x - 8, h - 5);
+    }
+    ctx.stroke();
+
+    const freqs = metrics.fft_freqs || [];
+    const pin = metrics.fft_in_db || [];
+    const pout = metrics.fft_out_db || [];
+    if (freqs.length < 2) return;
+
+    const yMin = -80, yMax = 10;
+    const plot = (arr, color, lw) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const x = padL + (freqs[i] / 64.0) * pw;
+        const cl = Math.max(yMin, Math.min(yMax, arr[i]));
+        const y = padT + ph - ((cl - yMin) / (yMax - yMin)) * ph;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    plot(pin, "rgba(220, 38, 38, 0.55)", 1.4);
+    plot(pout, "#2563eb", 2.0);
+
+    const x50 = padL + (50.0 / 64.0) * pw;
+    ctx.strokeStyle = "#d97706"; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(x50, padT); ctx.lineTo(x50, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawNotice(canvas, title, sub = "") {
+    const w = canvas.clientWidth || 640;
+    const h = canvas.height;
+    if (canvas.width !== w) canvas.width = w;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "rgba(248, 250, 252, 0.86)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "700 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(title, w / 2, h / 2 - 4);
+    if (sub) {
+      ctx.fillStyle = "#475569";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(sub, w / 2, h / 2 + 16);
+    }
+    ctx.textAlign = "left";
+  }
+
+  function renderAll() {
+    let rawSlice, filtSlice, sliceSamples;
+    if (exportMode && snapRaw.length >= 4) {
+      const sl = getExportSlice();
+      rawSlice = sl.raw;
+      filtSlice = sl.filt;
+      sliceSamples = Math.max(2, rawSlice.length);
+    } else {
+      rawSlice = noisyBuf.slice(-winSamples);
+      filtSlice = filtBuf.slice(-winSamples);
+      sliceSamples = winSamples;
+    }
+
+    if (activeTab === "tb") {
+      drawTrace(el("cvTop"), rawSlice, "#dc2626", el("lblRawRange"), [], sliceSamples);
+      drawTrace(el("cvBottom"), filtSlice, "#2563eb", el("lblFiltRange"), exportMode ? [] : (lastMetrics.r_peaks_rel || []), sliceSamples);
+      if (sourceMode === "remote" && !remoteConnected && !exportMode) {
+        drawNotice(el("cvTop"), "PYNQ-Z2 Disconnected", "Start Run_PYNQ_Live_ECG.ipynb or install autostart, then click Connect");
+        drawNotice(el("cvBottom"), "Waiting for Hardware Stream...", el("boardUrl").value);
+      } else if (!sensorOk && !exportMode) {
+        drawNotice(el("cvTop"), "Sensor / Electrodes Disconnected", faultReason);
+        drawNotice(el("cvBottom"), "No Valid ECG Signal", "Power AD8232 (3.3V), wire A0/AR2/AR3, and attach 3 skin pads");
+      }
+    } else if (activeTab === "ov") {
+      drawOverlay(el("cvOverlay"), rawSlice, filtSlice, sliceSamples);
+      if (sourceMode === "remote" && !remoteConnected && !exportMode) drawNotice(el("cvOverlay"), "PYNQ-Z2 Disconnected");
+      else if (!sensorOk && !exportMode) drawNotice(el("cvOverlay"), "Sensor / Electrodes Disconnected", faultReason);
+    } else if (activeTab === "fft") {
+      drawFft(el("cvFft"), lastMetrics);
+    }
+  }
+
+  function connectWs() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${location.host}/ws`);
+    ws.onmessage = (ev) => {
+      const pkt = JSON.parse(ev.data);
+      if (pkt.type === "reset_view") {
+        sourceMode = pkt.mode || "remote";
+        el("srcMode").value = sourceMode;
+        el("boardUrl").style.display = sourceMode === "remote" ? "inline-block" : "none";
+        el("simCard").style.display = sourceMode === "remote" ? "none" : "block";
+        clearWaveforms();
+        return;
+      }
+      if (pkt.type === "connection") {
+        sourceMode = pkt.mode || sourceMode;
+        el("srcMode").value = sourceMode;
+        el("boardUrl").style.display = sourceMode === "remote" ? "inline-block" : "none";
+        el("simCard").style.display = sourceMode === "remote" ? "none" : "block";
+        if (sourceMode === "remote") {
+          remoteConnected = Boolean(pkt.connected);
+          if (!remoteConnected) {
+            clearWaveforms();
+            setStatus("err", `Disconnected from PYNQ-Z2 (${el("boardUrl").value})`, pkt.error || "Retrying...");
+          } else {
+            setStatus("ok", "Connected to PYNQ-Z2", "Receiving 128 Hz XADC stream");
+          }
+        } else {
+          sensorOk = true;
+          setStatus("sim", "PC Simulator Active (Synthetic ECG — Not Physical Board)", "Switch to PYNQ-Z2 Hardware for real electrodes");
+        }
+        return;
+      }
+      if (pkt.type !== "samples") return;
+
+      sourceMode = pkt.source_mode === "fpga_hw" ? "remote" : "sim";
+      if (sourceMode === "remote") remoteConnected = true;
+
+      if (!paused) {
+        noisyBuf.push(...pkt.noisy_mv);
+        filtBuf.push(...pkt.filtered_mv);
+        if (noisyBuf.length > MAX_BUF) noisyBuf = noisyBuf.slice(-MAX_BUF);
+        if (filtBuf.length > MAX_BUF) filtBuf = filtBuf.slice(-MAX_BUF);
+      }
+
+      // Pulse beat indicator gently on packet activity when sensor OK
+      const dot = el("pulseDot");
+      if (sensorOk && !paused) {
+        dot.classList.add("beat");
+        setTimeout(() => dot.classList.remove("beat"), 110);
+      }
+
+      const st = pkt.status || {};
+      const leadsOff = Boolean(st.lo_plus || st.lo_minus);
+      sensorOk = st.sensor_ok !== undefined ? Boolean(st.sensor_ok) : !leadsOff;
+      faultReason = st.fault_reason || (leadsOff ? "LEADS OFF (LO+/LO-)" : "OK");
+
+      if (sourceMode === "remote") {
+        if (sensorOk) setStatus("ok", "PYNQ-Z2 Live Hardware Streaming (128 Hz)", "AD8232 connected • Real-time FPGA cascade active");
+        else setStatus("err", `PYNQ-Z2 Connected — ${faultReason}`, "Check AD8232 3.3V power, A0/AR2/AR3 wires & pads");
+      } else {
+        setStatus("sim", "PC Simulator Active (Synthetic ECG — Not Physical Board)", "");
+      }
+
+      el("kpiLead").innerHTML = sensorOk
+        ? `<span class="pill ok">CONNECTED</span>`
+        : `<span class="pill bad">${leadsOff ? "LEADS OFF" : "SENSOR FAULT"}</span>`;
+      el("kpiVolts").innerHTML = st.latest_a0_volts != null
+        ? `${Number(st.latest_a0_volts).toFixed(2)} <span style="font-size:12px;font-weight:500;">V</span>`
+        : `-- <span style="font-size:12px;font-weight:500;">V</span>`;
+
+      if (pkt.active_enables) activeEnables = pkt.active_enables;
+      if (pkt.ai) lastAi = pkt.ai;
+      if (pkt.metrics) lastMetrics = pkt.metrics;
+      if (pkt.perf) lastPerf = pkt.perf;
+      if (pkt.measured_fs_hz != null) el("mRate").textContent = `${pkt.measured_fs_hz} Hz`;
+      el("kpiFifo").textContent = `${st.fifo_count ?? 0}/256 • ${lastAi.classify_ms ?? "--"}ms`;
+
+      updateUiPanels();
+      if (!paused) renderAll();
+    };
+    ws.onclose = () => setTimeout(connectWs, 1000);
+  }
+  connectWs();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+streamlit>=1.50
+numpy
+scipy
+pandas
+plotly
+matplotlib
+pyserial
+PyWavelets

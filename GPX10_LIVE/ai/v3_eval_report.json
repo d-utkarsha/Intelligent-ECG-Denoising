@@ -1,0 +1,122 @@
+{
+  "model_name": "gpx10_ecg_noise_v3",
+  "params": 13816,
+  "int8_size_kb": 13.49,
+  "macs": 278720,
+  "v1_params": 22636,
+  "v1_macs": 1284224,
+  "mac_reduction_factor": 4.61,
+  "train_epochs_ran": 60,
+  "optimal_thresholds": {
+    "BW": 0.3,
+    "EMG": 0.2,
+    "PLI": 0.65,
+    "MA": 0.4
+  },
+  "v3_test_metrics": {
+    "macro_f1": 0.7183,
+    "macro_auc": 0.7662,
+    "per_class": {
+      "BW": {
+        "threshold": 0.3,
+        "accuracy": 0.5083,
+        "precision": 0.4615,
+        "recall": 0.8833,
+        "f1": 0.6063,
+        "roc_auc": 0.6254
+      },
+      "EMG": {
+        "threshold": 0.2,
+        "accuracy": 0.4446,
+        "precision": 0.4351,
+        "recall": 0.9917,
+        "f1": 0.6048,
+        "roc_auc": 0.6225
+      },
+      "PLI": {
+        "threshold": 0.65,
+        "accuracy": 0.9833,
+        "precision": 0.9753,
+        "recall": 0.9861,
+        "f1": 0.9807,
+        "roc_auc": 0.9983
+      },
+      "MA": {
+        "threshold": 0.4,
+        "accuracy": 0.7542,
+        "precision": 0.766,
+        "recall": 0.6139,
+        "f1": 0.6816,
+        "roc_auc": 0.8186
+      }
+    }
+  },
+  "v1_test_metrics": {
+    "macro_f1": 0.1485,
+    "macro_auc": 0.5785,
+    "per_class": {
+      "BW": {
+        "threshold": 0.45,
+        "accuracy": 0.5631,
+        "precision": 0.4222,
+        "recall": 0.0528,
+        "f1": 0.0938,
+        "roc_auc": 0.5291
+      },
+      "EMG": {
+        "threshold": 0.4,
+        "accuracy": 0.5607,
+        "precision": 0.4598,
+        "recall": 0.1431,
+        "f1": 0.2182,
+        "roc_auc": 0.5789
+      },
+      "PLI": {
+        "threshold": 0.45,
+        "accuracy": 0.5762,
+        "precision": 1.0,
+        "recall": 0.0111,
+        "f1": 0.022,
+        "roc_auc": 0.6415
+      },
+      "MA": {
+        "threshold": 0.4,
+        "accuracy": 0.5899,
+        "precision": 0.5735,
+        "recall": 0.1681,
+        "f1": 0.2599,
+        "roc_auc": 0.5646
+      }
+    }
+  },
+  "v3_hybrid_test_metrics": {
+    "macro_f1": 0.7238,
+    "macro_auc": 0.7615,
+    "per_class": {
+      "BW": {
+        "threshold": 0.17,
+        "accuracy": 0.497,
+        "f1": 0.6122,
+        "roc_auc": 0.6369
+      },
+      "EMG": {
+        "threshold": 0.45,
+        "accuracy": 0.4375,
+        "f1": 0.6028,
+        "roc_auc": 0.618
+      },
+      "PLI": {
+        "threshold": 0.47,
+        "accuracy": 0.9845,
+        "f1": 0.9819,
+        "roc_auc": 0.9986
+      },
+      "MA": {
+        "threshold": 0.52,
+        "accuracy": 0.7274,
+        "f1": 0.6983,
+        "roc_auc": 0.7924
+      }
+    }
+  }
+}

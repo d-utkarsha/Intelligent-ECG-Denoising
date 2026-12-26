@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>PYNQ-Z2 FPGA ECG demo — read me first</title>
+<style>
+body{font-family:Segoe UI,Inter,Arial,sans-serif;max-width:980px;margin:28px auto;padding:0 18px;color:#111827;line-height:1.5}
+h1{font-size:26px;margin-bottom:4px} h2{font-size:19px;margin-top:30px;border-bottom:2px solid #FCE7F3;padding-bottom:4px}
+code{background:#F3F4F6;border-radius:4px;padding:1px 5px;font-size:13px} pre{background:#0F172A;color:#E2E8F0;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px}
+.step{background:#FDF2F8;border-left:4px solid #DB2777;padding:10px 14px;border-radius:6px;margin:12px 0}
+.warn{background:#FFFBEB;border-left:4px solid #F59E0B;padding:10px 14px;border-radius:6px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px} td,th{border:1px solid #E5E7EB;padding:6px 9px;text-align:left;vertical-align:top} th{background:#F9FAFB}
+.muted{color:#6B7280}
+</style></head><body>
+<h1>PYNQ-Z2 FPGA — AI-gated ECG denoising demo</h1>
+<div class="muted">Copy this whole folder to a pen drive or another Windows laptop. Needs Python on the laptop; the PYNQ-Z2 runs its own Linux.</div>
+
+<h2>What the demo shows</h2>
+<p>The PYNQ-Z2 samples the AD8232 ECG with its XADC at 128 Hz. A CNN on the board's ARM Cortex-A9 classifies the last 3 s every 0.75 s;
+only the programmable-logic filter stages for the detected noises are enabled (0.5 Hz high-pass, 50 Hz notch, 1 Hz high-pass), plus a
+db6 wavelet on the ARM for muscle noise. The dashboard layout matches the GPX10 demo: raw ECG (top), filtered ECG (bottom), AI + cascade
+(right), metrics, activity timeline, diagnostic report and the technology comparison.</p>
+
+<h2>Folder contents</h2>
+<table>
+<tr><th>File / folder</th><th>What it is</th></tr>
+<tr><td><code>1_Install_Python_Packages.bat</code></td><td>One-time: installs the dashboard's Python packages.</td></tr>
+<tr><td><code>2_Copy_Files_to_PYNQ.bat</code></td><td>First time on a board: copies <code>app\FPGA_LIVE</code> + <code>app\filters</code> to the PYNQ-Z2 over Ethernet (scp).</td></tr>
+<tr><td><code>3_Open_Dashboard.bat</code></td><td>Starts the dashboard at <code>http://localhost:8502</code>.</td></tr>
+<tr><td><code>4_Stop_Dashboard.bat</code></td><td>Stops the dashboard.</td></tr>
+<tr><td><code>app\FPGA_LIVE\</code></td><td>Board files: <code>arm_live_server.py</code>, <code>fpga_live_core.py</code>, <code>bitstream\ecg_live_system.bit</code>, model weights, Verilog sources, setup guide.</td></tr>
+</table>
+
+<h2>Step by step</h2>
+<div class="step"><b>Step 1 — Python (once per laptop).</b> Install Python 3 from python.org (tick <i>Add python.exe to PATH</i>),
+then double-click <code>1_Install_Python_Packages.bat</code>.</div>
+<div class="step"><b>Step 2 — Network.</b> Ethernet cable laptop ↔ PYNQ-Z2. Set the laptop's Ethernet adapter to a fixed IP
+<code>192.168.2.1</code>, mask <code>255.255.255.0</code> (Settings → Network → Ethernet → IP assignment → Manual).
+The board's default address is <code>192.168.2.99</code>. Check: <code>ping 192.168.2.99</code>.</div>
+<div class="step"><b>Step 3 — Copy the board files (first time on a board, or after an update).</b> Double-click
+<code>2_Copy_Files_to_PYNQ.bat</code>; password <code>xilinx</code>.</div>
+<div class="step"><b>Step 4 — Start the board server.</b> Either open <code>http://192.168.2.99:9090</code> (Jupyter, password <code>xilinx</code>)
+and run <code>Run_PYNQ_Live_ECG.ipynb</code>, or over SSH:
+<pre>ssh xilinx@192.168.2.99
+sudo bash /home/xilinx/ecg_live/FPGA_LIVE/start_board.sh</pre>
+Expected: <code>[ARM-LIVE] Mode: PYNQ-Z2 HARDWARE (XADC + PL)</code> and <code>Listening on http://0.0.0.0:5050</code>.
+(Autostart at boot: <code>sudo bash /home/xilinx/ecg_live/FPGA_LIVE/install_autostart_on_pynq.sh</code>.)</div>
+<div class="step"><b>Step 5 — Dashboard.</b> Double-click <code>3_Open_Dashboard.bat</code> → <b>Source: Live PYNQ-Z2 board</b>,
+URL <code>http://192.168.2.99:5050</code> → <b>Connect</b>.</div>
+<div class="step"><b>No board available?</b> <b>Source: Simulator on this PC</b> → <b>Start</b>. The same server code runs in simulation on
+the laptop (bit-accurate PL filter model + the same CNN); use the <i>Inject BW / PLI / EMG / MOTION</i> switches and watch the AI turn
+the matching filter stages on and off.</div>
+
+<h2>Fixed in this version (22 Dec 2026)</h2>
+<ul>
+<li>The dashboard polled <code>/api/state</code> on port 5000; the server has <code>/snapshot</code> on port 5050 → Live mode never showed data.</li>
+<li>Field names did not match the server (<code>noisy_mv</code>, <code>ai.probabilities</code>, <code>config.active_enables</code>).</li>
+<li><code>/snapshot</code> held the acquisition lock while sending over the network; it now copies under the lock and sends afterwards, and also returns the timing (<code>perf</code>) and measured sample rate.</li>
+</ul>
+
+<h2>Troubleshooting</h2>
+<div class="warn"><b>“Waiting for the server … timed out”</b> — server not started (step 4), wrong URL, or the laptop's Ethernet IP is not 192.168.2.1.</div>
+<div class="warn"><b>“LEADS OFF”</b> — pads or the 3.5 mm lead cable; LO+ → AR3, LO- → AR2 on the PYNQ-Z2.</div>
+<div class="warn"><b>Power</b> — on-chip power shown is the Vivado estimate for this bitstream (1.666 W, PS7 1.518 W, PL 7 mW). For the measured board
+power, put a USB power meter in the 5 V supply and enter it under <i>Measured power</i>.</div>
+<p class="muted">Built by PV\00_START_HERE\tools\make_portable.py from PV\ecg.</p>
+</body></html>

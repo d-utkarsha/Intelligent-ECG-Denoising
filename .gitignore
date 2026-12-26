@@ -1,0 +1,47 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Streamlit secrets & local settings
+.streamlit/secrets.toml
+**/demo_settings.json
+
+# IDE & OS
+.vscode/
+.idea/
+.metadata/
+*.lnk
+Thumbs.db
+.DS_Store
+
+# Xilinx / Vivado / Eclipse build artifacts
+.Xil/
+*.jou
+*.log
+*.str
+*.d
+*.o
+*.map
+*.backup.*
+
+# Personal / signed academic docs (keep local, do not publish on GitHub)
+synopsis/
+
+# Large installers, SDKs, videos, raw datasets (keep scripts + small benchmark CSVs/JSONs)
+GPX10_LIVE/Model_Forge_1.0.0/
+GPX10_LIVE/documents/*.rar
+*.img
+*.mp4
+dataset/NSRDB/
+dataset/NSTDB/
+dataset/ecg-id-database-1.0.0/
+dataset/python/
+dataset/processed/
+filters/shared_data/*.csv
+UNIFIED_DASHBOARD/app/reports/
+UNIFIED_DASHBOARD/app/GPX10_LIVE/recordings/session_*.bin

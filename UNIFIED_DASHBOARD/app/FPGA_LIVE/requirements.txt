@@ -1,0 +1,11 @@
+# Laptop UI Dependencies (all standard / pre-installed in workspace env)
+numpy>=1.24.0
+PyWavelets>=1.4.0
+starlette>=0.36.0
+uvicorn>=0.27.0
+websockets>=12.0
+
+# PYNQ-Z2 Board Dependencies (already present on PYNQ Linux image)
+# pynq>=2.7
+# numpy
+# PyWavelets

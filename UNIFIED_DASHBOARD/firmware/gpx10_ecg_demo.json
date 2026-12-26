@@ -1,0 +1,7 @@
+{
+  "sp": "0x201FFFF0",
+  "pc": "0x20000409",
+  "built": "2026-12-22 18:37",
+  "notes": "AI-gated filter cascade, v1 CNN on the MX8 core at 48 MHz (0.26 s) every 2 s (PC-selectable 1-6 s), manual or self-learning thresholds set from the dashboard, boot self-test, 128 Hz, 9600 baud",
+  "source": "PV/ecg/GPX10_LIVE/firmware_mx8 (build: gpx_compile/build_live.ps1 -Out fw_demo)"
+}

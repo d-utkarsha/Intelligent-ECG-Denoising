@@ -1,0 +1,308 @@
+{
+  "hardware_comparison": {
+    "fpga_pynq_z2": {
+      "total_on_chip_power_w": 1.666,
+      "static_power_w": 0.139,
+      "ps7_power_w": 1.518,
+      "slice_luts": 1422,
+      "dsps": 24,
+      "ai_params": 22636,
+      "ai_macs": 1284224
+    },
+    "gpx10pro_cranium_crtpro": {
+      "est_aon_power_mw_range": "0.38 - 0.99 mW (datasheet/model; measure J5/J3 on-board)",
+      "ai_params": 13816,
+      "ai_int8_kb": 13.49,
+      "ai_macs": 278720,
+      "mac_reduction_vs_v1": "4.61x fewer MACs",
+      "mx8_latency_100mhz_us": 2.18,
+      "mx8_latency_10mhz_us": 21.8
+    }
+  },
+  "signal_benchmarks": [
+    {
+      "file": "16265_ECG1_BW_12dB.npz",
+      "true_noise": "BASELINE_WANDER",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 10.87,
+        "snr_gain_db": -1.13,
+        "spectral_snr_gain_db": 9.69,
+        "correlation": 0.9621,
+        "prd_pct": 28.61,
+        "detected": [
+          "BW"
+        ],
+        "host_ms": 10.31,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 18.7,
+        "snr_gain_db": 6.7,
+        "spectral_snr_gain_db": 10.77,
+        "correlation": 0.9962,
+        "prd_pct": 11.61,
+        "detected": [
+          "BW",
+          "EMG"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 7.25,
+        "est_power_mw": 0.88,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 1152.0
+      }
+    },
+    {
+      "file": "16265_ECG1_EMG_12dB.npz",
+      "true_noise": "EMG",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 11.05,
+        "snr_gain_db": -0.95,
+        "spectral_snr_gain_db": 11.2,
+        "correlation": 0.9672,
+        "prd_pct": 28.03,
+        "detected": [
+          "BW",
+          "EMG"
+        ],
+        "host_ms": 7.04,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 16.4,
+        "snr_gain_db": 4.4,
+        "spectral_snr_gain_db": 13.26,
+        "correlation": 0.992,
+        "prd_pct": 15.14,
+        "detected": [
+          "BW",
+          "EMG",
+          "MA"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 10.13,
+        "est_power_mw": 0.98,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 1868.8
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_EMG_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 11.19,
+        "snr_gain_db": -0.81,
+        "spectral_snr_gain_db": 12.94,
+        "correlation": 0.968,
+        "prd_pct": 27.57,
+        "detected": [
+          "BW",
+          "EMG"
+        ],
+        "host_ms": 5.6,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 11.96,
+        "snr_gain_db": -0.04,
+        "spectral_snr_gain_db": -0.02,
+        "correlation": 0.9691,
+        "prd_pct": 25.24,
+        "detected": [
+          "EMG"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 1.81,
+        "est_power_mw": 0.78,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 435.2
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_EMG_MOTION_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 4.27,
+        "snr_gain_db": -7.73,
+        "spectral_snr_gain_db": 14.06,
+        "correlation": 0.8031,
+        "prd_pct": 61.16,
+        "detected": [
+          "BW",
+          "EMG",
+          "MA"
+        ],
+        "host_ms": 5.95,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 17.86,
+        "snr_gain_db": 5.86,
+        "spectral_snr_gain_db": 14.35,
+        "correlation": 0.9952,
+        "prd_pct": 12.79,
+        "detected": [
+          "EMG",
+          "MA"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 6.48,
+        "est_power_mw": 0.88,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 1152.0
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_MOTION_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 3.14,
+        "snr_gain_db": -8.86,
+        "spectral_snr_gain_db": 12.72,
+        "correlation": 0.7588,
+        "prd_pct": 69.67,
+        "detected": [
+          "BW",
+          "MA"
+        ],
+        "host_ms": 3.55,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 19.23,
+        "snr_gain_db": 7.23,
+        "spectral_snr_gain_db": 12.58,
+        "correlation": 0.9975,
+        "prd_pct": 10.93,
+        "detected": [
+          "BW",
+          "EMG",
+          "MA"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 10.17,
+        "est_power_mw": 0.98,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 1868.8
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_PLI_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 3.19,
+        "snr_gain_db": -8.81,
+        "spectral_snr_gain_db": 13.18,
+        "correlation": 0.7616,
+        "prd_pct": 69.28,
+        "detected": [
+          "BW",
+          "PLI",
+          "MA"
+        ],
+        "host_ms": 3.41,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 18.14,
+        "snr_gain_db": 6.14,
+        "spectral_snr_gain_db": 12.05,
+        "correlation": 0.9964,
+        "prd_pct": 12.39,
+        "detected": [
+          "BW",
+          "PLI"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 7.93,
+        "est_power_mw": 0.79,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 1075.2
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_PLI_EMG_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 11.23,
+        "snr_gain_db": -0.77,
+        "spectral_snr_gain_db": 13.19,
+        "correlation": 0.9684,
+        "prd_pct": 27.45,
+        "detected": [
+          "BW",
+          "EMG",
+          "PLI"
+        ],
+        "host_ms": 5.9,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 14.4,
+        "snr_gain_db": 2.4,
+        "spectral_snr_gain_db": 1.61,
+        "correlation": 0.9821,
+        "prd_pct": 19.06,
+        "detected": [
+          "PLI"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 3.69,
+        "est_power_mw": 0.69,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 358.4
+      }
+    },
+    {
+      "file": "16265_ECG1_MIXED_BW_PLI_EMG_MOTION_12dB.npz",
+      "true_noise": "MIXED",
+      "fpga": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 4.34,
+        "snr_gain_db": -7.66,
+        "spectral_snr_gain_db": 13.83,
+        "correlation": 0.8058,
+        "prd_pct": 60.67,
+        "detected": [
+          "BW",
+          "EMG",
+          "PLI",
+          "MA"
+        ],
+        "host_ms": 5.57,
+        "power_w": 1.666
+      },
+      "gpx10": {
+        "snr_in_db": 12.0,
+        "snr_out_db": 13.96,
+        "snr_gain_db": 1.96,
+        "spectral_snr_gain_db": 1.28,
+        "correlation": 0.9802,
+        "prd_pct": 20.05,
+        "detected": [
+          "EMG",
+          "PLI"
+        ],
+        "feedback_state": "Adaptive Cascade Active",
+        "host_ms": 4.03,
+        "est_power_mw": 0.83,
+        "mx8_ai_us_100mhz": 2.18,
+        "m4f_dsp_us": 793.6
+      }
+    }
+  ]
+}

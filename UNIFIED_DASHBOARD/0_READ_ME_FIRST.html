@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Intelligent ECG Studio — read me first</title>
+<style>
+body{font-family:Segoe UI,Inter,Arial,sans-serif;max-width:980px;margin:28px auto;padding:0 18px;color:#111827;line-height:1.5}
+h1{font-size:26px;margin-bottom:4px} h2{font-size:19px;margin-top:30px;border-bottom:2px solid #DBEAFE;padding-bottom:4px}
+code,kbd{background:#F3F4F6;border-radius:4px;padding:1px 5px;font-size:13px} pre{background:#0F172A;color:#E2E8F0;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px}
+.step{background:#F0FDF4;border-left:4px solid #10B981;padding:10px 14px;border-radius:6px;margin:12px 0}
+.fpga{background:#FDF2F8;border-left:4px solid #DB2777;padding:10px 14px;border-radius:6px;margin:12px 0}
+.ds{background:#EFF6FF;border-left:4px solid #2563EB;padding:10px 14px;border-radius:6px;margin:12px 0}
+.warn{background:#FFFBEB;border-left:4px solid #F59E0B;padding:10px 14px;border-radius:6px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px} td,th{border:1px solid #E5E7EB;padding:6px 9px;text-align:left;vertical-align:top} th{background:#F9FAFB}
+.muted{color:#6B7280}
+</style></head><body>
+<h1>Intelligent ECG Studio — Dataset Lab · FPGA · GPX10</h1>
+<div class="muted">One folder, one dashboard with three pages. Copy the whole folder to a pen drive or another Windows laptop.
+Everything is inside except Python, the SEGGER J-Link driver (GPX10) and the network setting (FPGA).</div>
+
+<h2>The three pages (switch at the top right)</h2>
+<table>
+<tr><th>Page</th><th>Needs</th><th>Shows</th></tr>
+<tr><td><b>Dataset Lab</b> (blue)</td><td>nothing: runs on the PC</td><td>Labelled ECG with known noise (BW, EMG, PLI, MOTION at 6–24 dB, alone or mixed) → the boards' AI (same v1 CNN) →
+GPX10 cascade, FPGA cascade and fixed always-on filters → SNR gain, correlation, PRD, RMSE and delay against the clean ECG; AI decisions and spectrum.</td></tr>
+<tr><td><b>FPGA (PYNQ-Z2)</b> (pink)</td><td>PYNQ-Z2 on Ethernet, or the built-in simulator</td><td>Live XADC ECG → CNN on the ARM → AI-enabled PL filter stages.</td></tr>
+<tr><td><b>GPX10 (Cranium CRTPRO)</b> (green)</td><td>GPX10 board on USB + J-Link, or a recording</td><td>Live AD8232 ECG → MX8 AI core → AI-gated filter cascade on the board; thresholds,
+AI rate, live power estimate, latency, comparison with other technologies.</td></tr>
+</table>
+
+<h2>Folder contents</h2>
+<table>
+<tr><th>File / folder</th><th>What it is</th></tr>
+<tr><td><code>1_Install_Python_Packages.bat</code></td><td>One-time: installs the Python packages (needs internet).</td></tr>
+<tr><td><code>2a_GPX10_Load_Firmware_to_Board.bat</code></td><td>GPX10: loads the firmware into the board's RAM over J-Link and checks it runs.</td></tr>
+<tr><td><code>2b_FPGA_Copy_Files_to_PYNQ.bat</code></td><td>FPGA: copies the board server, bitstream and model to the PYNQ-Z2 (first time only).</td></tr>
+<tr><td><code>3_Open_Dashboard.bat</code></td><td>Starts the dashboard at <code>http://localhost:8501</code>. Keep its window open.</td></tr>
+<tr><td><code>4_Stop_Dashboard.bat</code></td><td>Stops the dashboard (frees the GPX10 COM port).</td></tr>
+<tr><td><code>firmware\</code>, <code>tools\</code></td><td>GPX10 firmware (<code>.elf</code> + <code>.json</code> build info), loader script, bundled <code>arm-none-eabi-gdb</code>.</td></tr>
+<tr><td><code>app\</code></td><td>Dashboard + board files. <code>app\filters\shared_data</code>: Dataset Lab records. <code>app\GPX10_LIVE\recordings</code>: GPX10 sessions for Replay. <code>app\reports</code>: generated reports.</td></tr>
+</table>
+
+<h2>Step by step</h2>
+<div class="step"><b>Step 1 — Python (once per laptop).</b> Install Python 3 from python.org (tick <i>Add python.exe to PATH</i>), then double-click
+<code>1_Install_Python_Packages.bat</code> and wait for “Done”.</div>
+<div class="step"><b>Step 2 — Open the dashboard.</b> Double-click <code>3_Open_Dashboard.bat</code>; the browser opens by itself. The <b>Dataset Lab</b> works right away.</div>
+
+<div class="ds"><b>Dataset Lab.</b> Pick <i>Noise added</i> (one or several) and the SNR. The table compares the three cascades against the clean ECG; the plots show
+noisy vs clean and filtered vs clean (click the legend to add FPGA / fixed filters). <i>Calibrated thresholds</i> off = set the four AI thresholds yourself.
+<i>Window (s)</i> and <i>Window start</i> choose the part shown.</div>
+
+<div class="step"><b>GPX10 — once per laptop:</b> install the free <i>J-Link Software and Documentation Pack</i> from segger.com.
+<b>Connect:</b> J-Link probe to the laptop and the board's JTAG header; board USB-UART cable to the laptop (Windows shows
+<i>Silicon Labs CP210x USB to UART Bridge (COMx)</i>); AD8232 on JP14; pads RA (right upper chest), LA (left upper chest), RL (right lower abdomen).<br>
+<b>Load:</b> close the dashboard's GPX10 connection (Stop) and double-click <code>2a_GPX10_Load_Firmware_to_Board.bat</code>. Expected:
+<pre>load OK
+   MX8TEST,0,128,9,0,42,128,9,0,42,US=263591,MAXDIFF=0,...
+   MX8,1,...,CYC=12652282,US=263589,OK=1,...
+AI self-test: PASS
+RESULT: BOARD IS RUNNING on COM4</pre>
+The firmware runs from RAM: <b>after unplugging power, load it again</b>.<br>
+<b>Use:</b> GPX10 page → <i>Live board</i> → COM port marked <i>✓ GPX10 board</i> → 9600 → <b>Connect</b>.
+<ul>
+<li><b>AI picks thresholds automatically</b> (off by default; the sliders are then the thresholds, and the line <i>Board is using: …</i> under the AI bars confirms what the board applied) ON: the board learns the normal AI output level for this person and these electrodes and sets each
+threshold above it (the sliders are then the minimum). OFF: the four sliders are the thresholds. Changes reach the board within one AI decision.</li>
+<li><b>AI runs every</b> 1–6 s: each inference takes 0.26 s; sampling pauses ~0.31 s during it (<i>ECG samples kept</i>, under <i>Board status and detailed performance</i>).</li>
+<li><b>Window (s)</b> 2–30 s for the scopes. <b>Record</b> saves the session; <i>Replay a recording</i> plays it back without a board.</li>
+<li>Sit still → clean, filters bypassed. Move / walk → MOTION → 0.67 Hz high-pass. Tense chest muscles → EMG → db6 wavelet denoiser. Near mains → PLI → 50 Hz notch.</li>
+<li><b>Scopes</b>: samples are shown back to back. While the MX8 AI core runs (~0.34 s per decision) the ADC cannot sample, and the board's filters see the same joined stream. To see these pauses as grey bands, open <i>About the signal path</i> and switch on <i>Show the AI pauses</i>.</li>
+<li><b>Live comparison</b> (below the scopes): pick a device or chip from the dropdown (Apple Watch, KardiaMobile 6L, Polar H10, Zio, MAX30003, ADS1292R, AD8232 …). Our power, latency and AI timing update every second next to its published figures.</li>
+<li><b>Test-noise switch</b> (tiny switch, bottom-right corner): while it is <b>off</b> (the default) the board adds a random noise to its input every 6 s (baseline wander, muscle noise, 50 Hz mains or motion, from the MIT-BIH noise database). Watch the raw trace get noisy, the AI name the noise 2–4 s later, and the matching filter clean it. Turn it <b>on</b> for the real electrode signal only.</li>
+<li><b>Power</b>: the <i>Power (live estimate)</i> card at the top is a live duty-cycle estimate, updated every 2 s (coefficients editable). For a measurement put a multimeter in series
+with jumper J5 (core) / J3 (IO + analog) / J2 (board) and enter mW = mA × V under <i>Power estimate settings</i>.</li>
+</ul></div>
+
+<div class="fpga"><b>FPGA — network:</b> Ethernet cable laptop ↔ PYNQ-Z2; laptop Ethernet adapter set to <code>192.168.2.1</code> / <code>255.255.255.0</code>
+(Settings → Network → Ethernet → IP assignment → Manual). Check: <code>ping 192.168.2.99</code>.<br>
+<b>First time on a board:</b> double-click <code>2b_FPGA_Copy_Files_to_PYNQ.bat</code> (password <code>xilinx</code>).<br>
+<b>Start the board server:</b> Jupyter at <code>http://192.168.2.99:9090</code> → run <code>Run_PYNQ_Live_ECG.ipynb</code>, or over SSH:
+<pre>ssh xilinx@192.168.2.99
+sudo bash /home/xilinx/ecg_live/FPGA_LIVE/start_board.sh</pre>
+<b>Use:</b> FPGA page → <i>Live PYNQ-Z2 board</i>, URL <code>http://192.168.2.99:5050</code> → <b>Connect</b>.
+No board: <i>Simulator on this PC</i> → <b>Start</b>.</div>
+
+<h2>GPX10 measured on 22 Dec 2026 (this firmware)</h2>
+<table>
+<tr><th>Metric</th><th>Value</th><th>How</th></tr>
+<tr><td>AI inference (v1 CNN, MX8 core)</td><td>264 ms (12.65 M cycles @ 48 MHz)</td><td>DWT cycle counter</td></tr>
+<tr><td>AI self-test</td><td>3/3 windows identical to the validated board outputs (MAXDIFF=0)</td><td>MX8TEST lines at boot</td></tr>
+<tr><td>AI decision</td><td>every ~2.4 s at the 2 s setting (3 s window)</td><td>time between MX8 lines</td></tr>
+<tr><td>ECG samples kept</td><td>86 % at the 2 s setting</td><td>THR line</td></tr>
+<tr><td>Sensor → screen latency</td><td>~470 ms (of which 312 ms is the db6 wavelet window)</td><td>on-board work (measured) + filter delay + packet + UART</td></tr>
+<tr><td>CPU busy</td><td>~65–68 % of each 7.8 ms tick at 4 MHz</td><td>PERF line</td></tr>
+<tr><td>Chip power</td><td>≈0.6 mW (estimate at the 2 s setting; +0.56 mW AD8232)</td><td>duty-cycle model</td></tr>
+</table>
+
+<h2>Troubleshooting</h2>
+<div class="warn"><b>“cannot open COMx: Access is denied”</b> — another program holds the port: Stop in the dashboard, or <code>4_Stop_Dashboard.bat</code>; close serial monitors.</div>
+<div class="warn"><b>“LEADS OFF”</b> — pads not on the skin or the 3.5 mm lead cable is loose.</div>
+<div class="warn"><b>J-Link load failed</b> — install the SEGGER pack; check the probe USB and the JTAG ribbon; power-cycle the board.</div>
+<div class="warn"><b>FPGA “timed out”</b> — server not started, wrong URL, or the laptop's Ethernet IP is not 192.168.2.1.</div>
+<div class="warn"><b>Dashboard window closes at once</b> — run <code>1_Install_Python_Packages.bat</code>. Port 8501 busy → <code>4_Stop_Dashboard.bat</code>.</div>
+<p class="muted">Built by PV\00_START_HERE\tools\make_portable.py from PV\ecg (dashboard, board files) and PV\gpx_compile\live\fw_demo (firmware).</p>
+</body></html>
