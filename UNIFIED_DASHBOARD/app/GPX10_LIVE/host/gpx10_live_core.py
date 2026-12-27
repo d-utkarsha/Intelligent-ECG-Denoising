@@ -834,6 +834,8 @@ def parse_ready_line(line: str) -> Optional[Dict[str, Any]]:
                 info["ch6_range"] = v
             elif k == "FD":
                 info["fd"] = int(v) if v.isdigit() else 0
+            elif k == "FW":
+                info["fw"] = v.upper()
             elif k == "CLK":
                 info["clk_khz"] = int(v) if v.isdigit() else 0
     return info
@@ -1044,7 +1046,11 @@ def evaluate_live_hardware_status(snap: Dict[str, Any]) -> Dict[str, Dict[str, s
     elif port_open and rx_age is not None and snap.get("last_raw_line"):
         mcu_status = {"state": "warn", "label": "BOOT STAGE RX", "detail": str(snap.get("last_raw_line"))[:48]}
     elif port_open:
-        mcu_status = {"state": "warn", "label": "WAITING STREAM", "detail": "Port open — press Debug/F8 or SW1 Reset"}
+        rx_b = int(snap.get("rx_bytes_total", 0))
+        if rx_b > 0:
+            mcu_status = {"state": "warn", "label": "WAITING STREAM", "detail": f"{rx_b:,} B rx (unparsed — check baud rate)"}
+        else:
+            mcu_status = {"state": "warn", "label": "WAITING STREAM", "detail": "0 B rx — load v1/v4 firmware into RAM over J-Link"}
     else:
         mcu_status = {"state": "err", "label": "OFFLINE", "detail": "Waiting for serial connection"}
 
@@ -1412,9 +1418,20 @@ class GPX10LiveStreamClient:
             return
         fd = self.perf.get("fd")
         fresh = fd is not None and self.perf.get("fd_ts", 0.0) > self.sync.get("ts", 0.0) + 0.1
-        board_L = (int(fd) - 40) if fresh else None             # PERF fd = 40 (db6 window) + sync delay
+        wl_delay = getattr(self, "_wl_delay", None)
+        if fresh and fd is not None:
+            fd_i = int(fd)
+            if self.sync.get("confirmed") and self.sync.get("L") is not None:
+                cand = fd_i - int(self.sync["L"])
+                if cand in (16, 40):
+                    wl_delay = cand
+                    self._wl_delay = cand
+            if wl_delay is None:
+                wl_delay = 16 if fd_i in (16, 80, 144, 272, 400) else 40
+        wl_base = 40 if wl_delay is None else wl_delay
+        board_L = (int(fd) - wl_base) if fresh else None        # PERF fd = wavelet delay (16 v4 db4 / 40 v1 db6) + sync delay
         if self.sync.get("confirmed") and self.sync.get("L") == self._sync_want and board_L in (None, self._sync_want):
-            return                                           # board agrees (a reset shows up as fd = 40 here)
+            return                                           # board agrees (a reset shows up as fd = 16 or 40 here)
         try:
             self._active_ser.write(f"L,{self._sync_want}\n".encode())
         except Exception as exc:  # noqa: BLE001
@@ -1666,7 +1683,19 @@ class GPX10LiveStreamClient:
             al = {"raw_q15": raw_a[:0], "filtered": filt_a[:0], "seq": seq_a[:0]}
         else:
             al = {"raw_q15": raw_a, "filtered": filt_a, "seq": seq_a}
+        fw_tag = str(self.boot_info.get("fw", "") or "").upper()
+        if fw_tag in ("V1", "V4"):
+            fw_model = fw_tag.lower()
+        elif self.perf.get("ai_clk_mhz") is not None:
+            fw_model = "v4" if (float(self.perf["ai_clk_mhz"]) <= 8.0 and float(self.perf.get("boost_pct", 0.0)) == 0.0) else "v1"
+        elif fd in (16, 80, 144, 272, 400):
+            fw_model = "v4"
+        elif fd in (40, 104, 168, 296, 424):
+            fw_model = "v1"
+        else:
+            fw_model = None
         return {
+            "fw_model": fw_model,
             "fd": fd,
             "aligned": al,
             "raw_latest": {"raw_q15": raw_a, "seq": seq_a},
@@ -1686,6 +1715,7 @@ class GPX10LiveStreamClient:
             "boot_info": self.boot_info,
             "last_rx_age_s": (now - self.last_rx_ts) if self.last_rx_ts is not None else None,
             "rx_rate_hz": self.rx_rate_hz,
+            "rx_bytes_total": self.rx_bytes_total,
             "last_raw_line": self.last_raw_line,
             "hist": list(self.hist),
             "ai_hist": list(self.ai_hist),

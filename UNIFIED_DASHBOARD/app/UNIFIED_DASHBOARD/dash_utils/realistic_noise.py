@@ -49,10 +49,12 @@ class RealisticNoiseGenerator:
         self._emg_hp_x1 = 0.0
         self._emg_hp_y1 = 0.0
 
-        # MA state (intermittent electrode shift / damped low-freq impulse)
+        # MA state (smooth attack-decay electrode swells, zero step cliffs)
         self._ma_timer = int(self.rng.integers(int(1.2 * fs), int(3.0 * fs)))
         self._ma_env = 0.0
+        self._ma_env_tgt = 0.0
         self._ma_step = 0.0
+        self._ma_step_tgt = 0.0
         self._ma_freq = 1.4
         self._ma_phase = 0.0
 
@@ -99,17 +101,18 @@ class RealisticNoiseGenerator:
             self._emg_hp_x1, self._emg_hp_y1 = w, hp
             noise += self._emg_env * hp * 1.45
 
-        # 4. MA: Intermittent non-stationary motion bursts + baseline shifts
+        # 4. MA: Smooth attack-decay non-stationary motion bursts + baseline shifts
         if flags.get("MA"):
             if self._ma_timer <= 0:
-                self._ma_env = float(self.rng.uniform(0.30, 0.85))
-                self._ma_step = float(self.rng.uniform(-0.35, 0.35))
+                self._ma_env_tgt = float(self.rng.uniform(0.30, 0.85))
+                self._ma_step_tgt = float(self.rng.uniform(-0.35, 0.35))
                 self._ma_freq = float(self.rng.uniform(0.75, 2.35))
-                self._ma_phase = float(self.rng.uniform(0.0, 2.0 * math.pi))
                 self._ma_timer = int(self.rng.integers(int(1.8 * self.fs), int(4.5 * self.fs)))
             self._ma_timer -= 1
-            self._ma_env *= 0.978
-            self._ma_step *= 0.990
+            self._ma_env_tgt *= 0.978
+            self._ma_env += 0.08 * (self._ma_env_tgt - self._ma_env)
+            self._ma_step_tgt *= 0.988
+            self._ma_step += 0.06 * (self._ma_step_tgt - self._ma_step)
             self._ma_phase += 2.0 * math.pi * self._ma_freq * dt
             noise += self._ma_env * math.sin(self._ma_phase) + self._ma_step
 

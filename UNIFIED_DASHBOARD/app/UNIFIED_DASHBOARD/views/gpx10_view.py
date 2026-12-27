@@ -474,9 +474,12 @@ def render_gpx10_view() -> None:
                 st.caption("Plays back in real time, looping.")
         dc.save_settings(**({"gpx_port": port, "gpx_baud": int(baud)} if mode == "Live board" else {}))
         client = _client_for(port, int(baud))
+        run_every = 1.0 if client.running else None
         with c[2]:
             if st.button("Connect" if mode == "Live board" else "Play", type="primary", width="stretch", key="gpx_conn"):
                 client.stop()
+                if mode == "Live board" and hasattr(client, "set_test_noise"):
+                    client.set_test_noise(False)   # start clean (N,0): raw AD8232 ECG only until switch flipped OFF
                 client.start()
                 st.rerun()
         with c[3]:
@@ -500,48 +503,86 @@ def render_gpx10_view() -> None:
             st.toggle("Freeze", value=False, key="gpx_freeze", help="Hold the scopes and cards to look at a beat. "
                       "The board keeps running; switch off to continue live.")
 
-        # ---- AI settings: sent to the board (applied there after its next inference) -------------------
-        a = st.columns([1.25, 0.8, 0.8, 0.8, 0.8, 1.0, 1.1], vertical_alignment="bottom")
-        with a[0]:
-            auto = st.toggle("AI picks thresholds automatically", value=bool(cfg.get("gpx_thr_auto2", False)), key="gpx_thr_auto",
-                             help="On: the board learns the normal level of each AI output on this person / electrode set "
-                                  "(running median + 3 x deviation) and raises the threshold above it. The sliders are then "
-                                  "the minimum, and a filter switches on only when the AI output rises above the learned level. "
-                                  "Off (default): the sliders are the thresholds, applied at the board's next AI decision.")
-        thr_ui: Dict[str, float] = {}
-        for i, k in enumerate(gc.CLASS_NAMES):
-            with a[1 + i]:
-                thr_ui[k] = st.slider(dc.NOISE_SHORT[k] + (" min" if auto else ""), 0.05, 0.95,
-                                      float(cfg.get(f"gpx_thr_{k}", MX8_THRESHOLDS[k])), 0.01, key=f"gpx_thr_{k}")
-        with a[5]:
-            per_lbl = st.selectbox("AI runs every", list(AI_PERIOD_OPTIONS), index=list(AI_PERIOD_OPTIONS).index(
-                cfg.get("gpx_ai_every", "2 s")) if cfg.get("gpx_ai_every", "2 s") in AI_PERIOD_OPTIONS else 1, key="gpx_ai_every",
-                help="Each inference takes 0.26 s on the MX8 at 48 MHz; sampling pauses for ~0.31 s during it.")
-        # [sync] one shared setting per board connection: every tab shows what the board was last told; a change is
-        # sent only when someone picks a new value (an old tab can no longer push its stale value)
-        _sw = getattr(client, "_sync_want", None) if mode == "Live board" else None
-        _lbl_of = {v: k for k, v in SYNC_OPTIONS.items()}
-        if _sw is not None and _sw in _lbl_of and st.session_state.get("gpx_sync") != _lbl_of[_sw]:
-            st.session_state["gpx_sync"] = _lbl_of[_sw]
-        with a[6]:
-            sync_lbl = st.selectbox("Filters follow the AI", list(SYNC_OPTIONS), index=list(SYNC_OPTIONS).index(
-                cfg.get("gpx_sync", "2 s")) if cfg.get("gpx_sync", "2 s") in SYNC_OPTIONS else 3, key="gpx_sync",
-                on_change=lambda: (dc.save_settings(gpx_sync=st.session_state["gpx_sync"]),
-                                   client.set_sync_delay(SYNC_OPTIONS[st.session_state["gpx_sync"]])
-                                   if (mode == "Live board" and hasattr(client, "set_sync_delay")) else None),
-                help="The AI needs ~1.5-3 s of noise before it names it. With a sync delay the board filters the "
-                     "samples the AI decided on (output delayed by that much), so a noise burst is filtered from its "
-                     "first sample to its last. Off: lowest latency, but the start of each burst passes unfiltered "
-                     "and the filter stays on after it ends.")
-        dc.save_settings(gpx_thr_auto2=bool(auto), gpx_ai_every=per_lbl,   # gpx_sync is saved only when picked
-                         **{f"gpx_thr_{k}": v for k, v in thr_ui.items()})
-        if mode == "Live board" and hasattr(client, "set_sync_delay") and _sw is None:
-            _saved = dc.load_settings().get("gpx_sync", "2 s") if hasattr(dc, "load_settings") else cfg.get("gpx_sync", "2 s")
-            client.set_sync_delay(SYNC_OPTIONS.get(_saved, 256))  # new connection: the saved setting, not a tab's old value
-        if mode == "Live board":
-            client.set_ai_config(auto, thr_ui, AI_PERIOD_OPTIONS[per_lbl]) if (
-                client._want != {"A": int(auto), "M": [int(round(100 * thr_ui[k])) for k in gc.CLASS_NAMES],
-                                 "P": int(round(AI_PERIOD_OPTIONS[per_lbl] * 128))}) else None
+        # ---- AI settings: live fragment so the sliders themselves glide in real time when Auto is ON ----
+        @st.fragment(run_every=run_every)
+        def _ai_controls() -> None:
+            cfg_now = dc.load_settings() if hasattr(dc, "load_settings") else cfg
+            a = st.columns([1.25, 0.8, 0.8, 0.8, 0.8, 1.0, 1.1], vertical_alignment="bottom")
+            with a[0]:
+                auto = st.toggle(
+                    "AI picks thresholds automatically",
+                    value=bool(cfg_now.get("gpx_thr_auto2", False)),
+                    key="gpx_thr_auto",
+                    help="On: the sliders below move automatically in real time as the board adapts thresholds "
+                         "(0.18..0.72) from previous classifications. Off: you set fixed thresholds manually.",
+                )
+            tb_ai = (client.poll().get("thr") or {}) if client.running else {}
+            prev_auto = bool(st.session_state.get("_gpx_prev_auto", auto))
+            for i, k in enumerate(gc.CLASS_NAMES):
+                s_key = f"gpx_thr_{k}"
+                if auto and "T" in tb_ai and i < len(tb_ai["T"]):
+                    st.session_state[s_key] = float(round(min(0.95, max(0.05, tb_ai["T"][i] / 100.0)), 2))
+                elif (prev_auto and not auto) or (s_key not in st.session_state):
+                    st.session_state[s_key] = float(cfg_now.get(s_key, MX8_THRESHOLDS[k]))
+            st.session_state["_gpx_prev_auto"] = bool(auto)
+            thr_ui: Dict[str, float] = {}
+            for i, k in enumerate(gc.CLASS_NAMES):
+                with a[1 + i]:
+                    thr_ui[k] = st.slider(
+                        dc.NOISE_SHORT[k] + (" (auto)" if auto else ""),
+                        0.05,
+                        0.95,
+                        step=0.01,
+                        key=f"gpx_thr_{k}",
+                        disabled=auto,
+                    )
+            with a[5]:
+                per_lbl = st.selectbox(
+                    "AI runs every",
+                    list(AI_PERIOD_OPTIONS),
+                    index=list(AI_PERIOD_OPTIONS).index(cfg_now.get("gpx_ai_every", "2 s"))
+                    if cfg_now.get("gpx_ai_every", "2 s") in AI_PERIOD_OPTIONS
+                    else 1,
+                    key="gpx_ai_every",
+                    help="How often the AI classifies the last 3 s of ECG.",
+                )
+            _sw = getattr(client, "_sync_want", None) if mode == "Live board" else None
+            _lbl_of = {v: k for k, v in SYNC_OPTIONS.items()}
+            if _sw is not None and _sw in _lbl_of and st.session_state.get("gpx_sync") != _lbl_of[_sw]:
+                st.session_state["gpx_sync"] = _lbl_of[_sw]
+            with a[6]:
+                st.selectbox(
+                    "Filters follow the AI",
+                    list(SYNC_OPTIONS),
+                    index=list(SYNC_OPTIONS).index(cfg_now.get("gpx_sync", "2 s"))
+                    if cfg_now.get("gpx_sync", "2 s") in SYNC_OPTIONS
+                    else 3,
+                    key="gpx_sync",
+                    on_change=lambda: (
+                        dc.save_settings(gpx_sync=st.session_state["gpx_sync"]),
+                        client.set_sync_delay(SYNC_OPTIONS[st.session_state["gpx_sync"]])
+                        if (mode == "Live board" and hasattr(client, "set_sync_delay"))
+                        else None,
+                    ),
+                    help="The AI needs ~1.5-3 s of noise before it names it. With a sync delay the board filters the "
+                         "samples the AI decided on (output delayed by that much), so a noise burst is filtered from its "
+                         "first sample to its last. Off: lowest latency.",
+                )
+            thr_send = thr_ui if not auto else {k: float(cfg_now.get(f"gpx_thr_{k}", MX8_THRESHOLDS[k])) for k in gc.CLASS_NAMES}
+            if not auto:
+                dc.save_settings(gpx_thr_auto2=False, gpx_ai_every=per_lbl, **{f"gpx_thr_{k}": v for k, v in thr_ui.items()})
+            else:
+                dc.save_settings(gpx_thr_auto2=True, gpx_ai_every=per_lbl)
+            if mode == "Live board" and hasattr(client, "set_sync_delay") and _sw is None:
+                _saved = cfg_now.get("gpx_sync", "2 s")
+                client.set_sync_delay(SYNC_OPTIONS.get(_saved, 256))
+            if mode == "Live board":
+                client.set_ai_config(auto, thr_send, AI_PERIOD_OPTIONS[per_lbl]) if (
+                    client._want != {"A": int(auto), "M": [int(round(100 * thr_send[k])) for k in gc.CLASS_NAMES],
+                                     "P": int(round(AI_PERIOD_OPTIONS[per_lbl] * 128))}
+                ) else None
+
+        _ai_controls()
 
         with st.expander(":material/bolt: Power estimate settings / multimeter values", expanded=False):
             st.caption("Without a meter the page estimates power from the board's live duty cycle (CPU at its base clock, 4 MHz, MX8 boost at "
@@ -564,32 +605,40 @@ def render_gpx10_view() -> None:
             dc.save_settings(gpx_j5=j5, gpx_j3=j3, gpx_j2=j2, **{f"gpx_pm_{k}": v for k, v in pm.items()})
         _about_expander()
 
-    # ---- tiny test-noise switch, pinned to the bottom-right corner of the page ------------------------------------
+    # ---- tiny test-noise switch, pinned to the bottom-left corner of the page -------------------------------------
     if mode == "Live board":
-        st.html("<style>.st-key-gpx_noise_fab{position:fixed;right:10px;bottom:8px;z-index:1000;width:auto!important;"
-                "opacity:.45;transform:scale(.72);transform-origin:bottom right}"
+        st.html("<style>.st-key-gpx_noise_fab{position:fixed;left:10px;bottom:8px;z-index:1000;width:auto!important;"
+                "opacity:.45;transform:scale(.72);transform-origin:bottom left}"
                 ".st-key-gpx_noise_fab:hover{opacity:1}</style>")
-        # reversed switch: OFF (default) = test noise added, ON = the real electrode signal only.
-        # one shared state per board connection: a click sends the command; every open tab shows the same state
+        # ON (default) = pure raw AD8232 ECG shown & filtered (N,0).
+        # OFF          = realistic test noise added to raw & filtered out by AI + cascade (N,1).
         if getattr(client, "_noise_want", None) is None and hasattr(client, "set_test_noise"):
-            client.set_test_noise(True)                      # switch starts OFF, so the noise starts ON
-        shared_clean = not bool(getattr(client, "_noise_want", True))
+            client.set_test_noise(False)                     # safe default: N,0 (raw ECG only)
+        shared_clean = not bool(getattr(client, "_noise_want", False))
         if st.session_state.get("gpx_clean_sw") != shared_clean:
             st.session_state["gpx_clean_sw"] = shared_clean
         with st.container(key="gpx_noise_fab"):
-            st.toggle("noise", key="gpx_clean_sw", label_visibility="collapsed",
-                      on_change=lambda: client.set_test_noise(not bool(st.session_state.get("gpx_clean_sw"))),
-                      help="OFF = test noise (board N,1 synthetic injection). ON = real electrode signal only (use for paper captures!).")
-        if bool(getattr(client, "_noise_want", False)):
-            st.warning("Synthetic board test-noise injection (`N,1`) is ON. Flip the bottom-right switch ON before recording real ECG for your paper.", icon=":material/warning:")
+            st.toggle(
+                "noise",
+                key="gpx_clean_sw",
+                label_visibility="collapsed",
+                on_change=lambda: client.set_test_noise(not bool(st.session_state.get("gpx_clean_sw"))),
+                help="ON = show & filter pure raw AD8232 ECG (N,0). OFF = add realistic noise (PLI + BW/EMG/MA) & filter it (N,1).",
+            )
 
-    gpx_ai_opts = ["v1 (MX8 on-board, default)"] + (["v4_mlp_dsp40 (PC shadow check)"] if _V4_W is not None else [])
+    gpx_ai_opts = ["v1 (MX8 on-board)"] + (["v4_mlp_dsp40 (on-board / PC preview)"] if _V4_W is not None else [])
+    _fw_det = client.poll().get("fw_model") if client.running else None
+    if _fw_det == "v4" and len(gpx_ai_opts) > 1:
+        st.session_state["gpx_ai_mode"] = gpx_ai_opts[1]
+    elif _fw_det == "v1":
+        st.session_state["gpx_ai_mode"] = gpx_ai_opts[0]
+    elif "gpx_ai_mode" not in st.session_state:
+        st.session_state["gpx_ai_mode"] = gpx_ai_opts[0]
     gpx_ai_mode = st.segmented_control(
-        "AI model view",
+        "AI model view (auto-synced to board firmware)",
         options=gpx_ai_opts,
-        default=gpx_ai_opts[0],
         key="gpx_ai_mode",
-        help="The GPX10 board firmware executes v1 on MX8. Selecting v4_mlp_dsp40 runs the new 271x-lighter model side-by-side on the incoming raw ECG for safe validation before flashing.",
+        help="Automatically switches to v4 or v1 based on the running GPX10 firmware telemetry (you can also preview manually when idle).",
     ) or gpx_ai_opts[0]
 
     p_chip = (j5 + j3) if (j5 + j3) > 0 else None
@@ -599,15 +648,26 @@ def render_gpx10_view() -> None:
     port_http = live_scope.register("gpx", _live_payload)
     live_scope.register("gpx_ours", _ours_payload)
 
+    # ---- live hardware status strip + automatic AI model detection (1x/s) --------
+    @st.fragment(run_every=run_every)
+    def _hw_strip() -> None:
+        s_top = client.poll()
+        render_connection_health_strip(gc.evaluate_live_hardware_status(s_top))
+        fw_live = s_top.get("fw_model")
+        if fw_live == "v4":
+            st.caption("Board firmware detected: **v4_mlp_dsp40** (pure-C Cortex-M4F, `db4` 125 ms delay, 0 dropped samples) — AI model view synced to **v4**.")
+        elif fw_live == "v1":
+            st.caption("Board firmware detected: **v1** (48 MHz MX8 AI core, `db6` 312.5 ms delay) — AI model view synced to **v1**.")
+
+    _hw_strip()
+
     # ---- top bar (BPM · power · latency) + both ECG scopes: one fixed component that pulls data 4x/s itself,
     #      so the scopes scroll smoothly and are never re-drawn by Streamlit -------------------------------------
-    st.iframe(live_scope.scope_html(port_http, "gpx", win_s), height=668, alt="Live GPX10 ECG oscilloscope")
+    st.iframe(live_scope.scope_html(port_http, "gpx", win_s), height=668)
 
     # ---- live comparison window: pick a device, our numbers update every second (no page reloads) ---------------
     with st.expander(":material/compare_arrows: Live comparison with other ECG technology (choose a device)", expanded=True):
-        st.iframe(live_compare.compare_html(port_http, "gpx_ours"), height=760, alt="Live comparison of GPX10 Pro against reference devices")
-
-    run_every = 1.0 if client.running else None
+        st.iframe(live_compare.compare_html(port_http, "gpx_ours"), height=760)
 
     @st.fragment(run_every=run_every)
     def _live() -> None:
@@ -639,7 +699,15 @@ def render_gpx10_view() -> None:
         hist = [{"t": h["t"], "probs": h["probs"], "active": _mask_active(h["mask"])} for h in snap["hist"]]
         ai_hist = snap.get("ai_hist") or []
         hr = _hr_bpm(filt_q, seq if seq is not None else np.arange(len(filt_q)), fs) if not lo else None
-        if gpx_ai_mode.startswith("v4") and _V4_W is not None and len(raw_q) >= 384 and not lo:
+        fw_model = snap.get("fw_model")
+        is_v4_fw = (fw_model == "v4") or bool(perf.get("have_ai") and (perf.get("ai_clk_mhz") or 48.0) <= 8.0 and (snap.get("perf") or {}).get("boost_pct", 1.0) == 0.0)
+        if fw_model in ("v1", "v4"):
+            want_opt = gpx_ai_opts[1] if (fw_model == "v4" and len(gpx_ai_opts) > 1) else gpx_ai_opts[0]
+            if st.session_state.get("gpx_ai_mode") != want_opt:
+                st.session_state["gpx_ai_mode"] = want_opt
+                st.rerun()
+        fw_tag = "board v4 C-M4F" if is_v4_fw else "board v1 MX8"
+        if gpx_ai_mode.startswith("v4") and _V4_W is not None and len(raw_q) >= 384 and not lo and not is_v4_fw:
             p4 = v4c.predict_v4_mlp(raw_q[-384:], _V4_W)
             t4 = _V4_W["thresholds"]
             d4 = [c for i, c in enumerate(["BW", "EMG", "PLI", "MA"]) if p4[i] >= t4[i]]
@@ -648,7 +716,7 @@ def render_gpx10_view() -> None:
                     "**v4_mlp_dsp40 shadow check (PC preview, 4,736 MACs — 271× fewer than v1)** · "
                     f"v4 detects: **{', '.join(d4) or 'clean'}** | "
                     f"BW={p4[0]:.2f} EMG={p4[1]:.2f} PLI={p4[2]:.2f} MA={p4[3]:.2f} "
-                    f"*(board v1 MX8: {', '.join(detected) or 'clean'})*"
+                    f"*({fw_tag}: {', '.join(detected) or 'clean'})*"
                 )
         if lo:
             st.warning("Leads off (LO+/LO- high): the AD8232 sees no body signal, so the AI and filters run on noise. "
@@ -699,9 +767,8 @@ def render_gpx10_view() -> None:
         with st.expander(":material/analytics: Signal quality vs other denoising methods (benchmark, 12 dB noise)", expanded=False):
             _render_signal_benchmarks()
 
-        # ---- details: board status + measured performance ------------------------------------------------
-        with st.expander(":material/speed: Board status and detailed performance (measured on the board)", expanded=False):
-            render_connection_health_strip(hw)
+        # ---- details: measured performance --------------------------------------------------------------
+        with st.expander(":material/speed: Detailed performance (measured on the board)", expanded=False):
             if not perf["have_perf"]:
                 st.caption("Waiting for the first PERF line (sent every 2 s).")
             else:

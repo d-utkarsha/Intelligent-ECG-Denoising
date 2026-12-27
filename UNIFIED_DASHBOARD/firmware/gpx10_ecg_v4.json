@@ -1,0 +1,8 @@
+{
+    "sp":  "0x201FFFF0",
+    "pc":  "0x20006C25",
+    "built":  "2026-12-27 17:39",
+    "model":  "v4_mlp_dsp40",
+    "notes":  "Pure Cortex-M4F v4_mlp_dsp40 (exact 384-pt rFFT + db4 DWT + 40-\u003e64-\u003e32-\u003e4 MLP, 0 dropped samples) + fast db4 N=32 H=8 EMG (125 ms delay) + realistic N,1 test noise (persistent 50 Hz PLI, random BW/EMG/MA, safe N,0 boot default), 128 Hz, 9600 baud",
+    "source":  "GPX10_LIVE/firmware_mx8 (build: GPX10_LIVE/firmware_mx8/build_v4.ps1)"
+}

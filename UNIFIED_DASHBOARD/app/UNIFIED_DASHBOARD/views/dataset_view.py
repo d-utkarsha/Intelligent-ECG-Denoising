@@ -632,7 +632,6 @@ def render_dataset_view() -> None:
                 width="stretch",
                 key="ds_bars",
                 config={"displayModeBar": False},
-                alt="Mean AI noise detection probabilities compared against active thresholds",
             )
             st.caption(f"{model_key} · {len(track['ends'])} decisions (3 s windows, 1 s hop).")
 
@@ -654,7 +653,6 @@ def render_dataset_view() -> None:
                     rows,
                     hide_index=True,
                     width="stretch",
-                    alt="Denoising quality metrics comparing GPX10, FPGA, and fixed filter cascades",
                 )
                 st.caption("`Spec SNR gain` is phase-invariant (fair for real-time causal IIR HPFs); toggle `Zero-phase` above to remove HPF phase shift for offline comparison.")
             else:
@@ -672,7 +670,6 @@ def render_dataset_view() -> None:
                     ],
                     hide_index=True,
                     width="stretch",
-                    alt="Summary statistics for uploaded ECG signal before and after denoising",
                 )
                 st.caption("To compute SNR/PRD/RMSE, upload an `.npz` with `clean_ecg` + `noisy_ecg` or a `.csv` with `clean` and `noisy` columns.")
 
@@ -734,7 +731,6 @@ def render_dataset_view() -> None:
             fig,
             width="stretch",
             key="ds_sig",
-            alt="Top panel noisy ECG waveform and bottom panel denoised output waveform",
         )
         st.caption("Click a legend item to toggle FPGA or fixed-filter outputs. Filtered traces are lag-aligned to the clean reference.")
 
@@ -769,7 +765,6 @@ def render_dataset_view() -> None:
                 width="stretch",
                 key="ds_ai",
                 config={"displayModeBar": False},
-                alt="AI noise probability trace over time with detection thresholds",
             )
 
     with b1:
@@ -801,7 +796,6 @@ def render_dataset_view() -> None:
                 width="stretch",
                 key="ds_psd",
                 config={"displayModeBar": False},
-                alt="Welch power spectral density comparing noisy, clean, GPX10, and FPGA signals",
             )
 
     # ---- Research-paper expanders (guarded by .open so collapsed costs zero compute) -----------
@@ -835,7 +829,6 @@ def render_dataset_view() -> None:
                     df_batch,
                     hide_index=True,
                     width="stretch",
-                    alt="Unseen patient benchmark table comparing v1 and v3 models across GPX10, FPGA, and fixed filters",
                 )
                 st.download_button(
                     "Download CSV for paper",
@@ -860,7 +853,6 @@ def render_dataset_view() -> None:
                     df_u,
                     hide_index=True,
                     width="stretch",
-                    alt="Saved evaluation CSV comparing classical filters and 1D U-Net across noise types and SNRs",
                 )
                 st.download_button(
                     "Download baseline CSV",
